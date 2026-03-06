@@ -27,6 +27,11 @@ datasets==2.14.6
 requests==2.31.0
 kaggle==1.5.13
 
+# Sentiment Analysis (chatbot)
+pysentimiento>=0.7.0
+fastapi>=0.110.0
+uvicorn>=0.29.0
+
 # Jupyter
 jupyter==1.0.0
 ipykernel==6.27.1
