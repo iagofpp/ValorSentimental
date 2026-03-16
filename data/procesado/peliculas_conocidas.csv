@@ -1,0 +1,21 @@
+movieId,title,genres,estados_emocionales
+47,Seven (a.k.a. Se7en) (1995),Mystery|Thriller,miedo|sorpresa
+123,Chungking Express (Chung Hing sam lam) (1994),Drama|Mystery|Romance,tristeza|neutral
+215,Before Sunrise (1995),Drama|Romance,alegria|neutral
+260,Star Wars: Episode IV - A New Hope (1977),Action|Adventure|Sci-Fi,alegria|sorpresa
+296,Pulp Fiction (1994),Comedy|Crime|Drama|Thriller,sorpresa|neutral
+527,Schindler's List (1993),Drama|War,tristeza|neutral
+541,Blade Runner (1982),Action|Sci-Fi|Thriller,neutral|sorpresa
+589,Terminator 2: Judgment Day (1991),Action|Sci-Fi,sorpresa|alegria
+593,"Silence of the Lambs, The (1991)",Crime|Horror|Thriller,miedo|asco
+673,Space Jam (1996),Adventure|Animation|Children|Comedy|Fantasy|Sci-Fi,alegria|neutral
+903,Vertigo (1958),Drama|Mystery|Romance|Thriller,miedo|sorpresa
+919,"Wizard of Oz, The (1939)",Adventure|Children|Fantasy|Musical,alegria|sorpresa
+924,2001: A Space Odyssey (1968),Adventure|Drama|Sci-Fi,neutral|sorpresa
+4105,"Evil Dead, The (1981)",Fantasy|Horror|Thriller,miedo|asco
+4848,Mulholland Drive (2001),Crime|Drama|Film-Noir|Mystery|Thriller,sorpresa|neutral
+4896,Harry Potter and the Sorcerer's Stone (a.k.a. Harry Potter and the Philosopher's Stone) (2001),Adventure|Children|Fantasy,alegria|sorpresa
+3503,Solaris (Solyaris) (1972),Drama|Mystery|Sci-Fi,tristeza|neutral
+8360,Shrek 2 (2004),Adventure|Animation|Children|Comedy|Musical|Romance,alegria|neutral
+275503,Aftersun (2022),Drama,tristeza|neutral
+6539,Pirates of the Caribbean: The Curse of the Black Pearl (2003),Action|Adventure|Comedy|Fantasy,alegria|sorpresa

@@ -29,7 +29,16 @@ export default function EmotionChat() {
         body: JSON.stringify({ texto: text }),
       });
       const data = await res.json();
-      setMessages(prev => [...prev, { type: "result", text, emotions: data }]);
+      setMessages(prev => [
+        ...prev,
+        {
+          type: "result",
+          text,
+          emotions: data.emociones || [],
+          dominantEmotion: data.emocion_dominante || "neutral",
+          recommendations: data.recomendaciones || [],
+        },
+      ]);
     } catch (e) {
       setMessages(prev => [...prev, { type: "error", text: "Error al conectar con el backend." }]);
     } finally {
@@ -88,6 +97,24 @@ export default function EmotionChat() {
                     );
                   })}
                 </div>
+
+                <div style={styles.recoSection}>
+                  <div style={styles.recoTitle}>
+                    Peliculas recomendadas para: <strong>{msg.dominantEmotion}</strong>
+                  </div>
+                  {msg.recommendations.length === 0 ? (
+                    <div style={styles.recoEmpty}>No hay recomendaciones disponibles.</div>
+                  ) : (
+                    <ul style={styles.recoList}>
+                      {msg.recommendations.slice(0, 8).map((movie) => (
+                        <li key={movie.movieId} style={styles.recoItem}>
+                          <span style={styles.recoMovie}>{movie.title}</span>
+                          <span style={styles.recoGenres}>{movie.genres}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
               </div>
             );
           }
@@ -144,6 +171,13 @@ const styles = {
   loadingCard: { display: "flex", alignItems: "center", gap: 12, color: "#64748b", padding: 20 },
   spinner: { width: 18, height: 18, border: "2px solid #334155", borderTop: "2px solid #FFD93D", borderRadius: "50%", animation: "spin 0.8s linear infinite" },
   errorMsg: { color: "#FF6B6B", background: "#FF6B6B22", padding: "12px 16px", borderRadius: 8, fontSize: 14 },
+  recoSection: { marginTop: 16, paddingTop: 12, borderTop: "1px solid #334155" },
+  recoTitle: { fontSize: 13, color: "#cbd5e1", marginBottom: 10 },
+  recoEmpty: { fontSize: 12, color: "#64748b" },
+  recoList: { margin: 0, paddingLeft: 18, display: "flex", flexDirection: "column", gap: 6 },
+  recoItem: { fontSize: 12, color: "#cbd5e1" },
+  recoMovie: { fontWeight: "bold", marginRight: 6 },
+  recoGenres: { color: "#94a3b8" },
   inputArea: { display: "flex", gap: 10, padding: "14px 20px", borderTop: "1px solid #1e2535", background: "#0f1117" },
   textarea: { flex: 1, background: "#1e2535", border: "1px solid #334155", borderRadius: 10, color: "#e2e8f0", padding: "10px 14px", fontSize: 14, resize: "none", fontFamily: "inherit", outline: "none" },
   sendBtn: { background: "#FFD93D", color: "#0f1117", border: "none", borderRadius: 10, padding: "0 20px", fontWeight: "bold", cursor: "pointer", fontSize: 14 },
