@@ -1,0 +1,51 @@
+flowchart TD
+    U[Frontend React emotionchat.jsx] -->|POST analizar texto y user_id| A[backend.server.analizar]
+
+    subgraph Analisis_Pre
+        A --> B[clf text classification pysentimiento robertuito]
+        B --> C[EMOTION_MAP a emocion_es]
+        C --> D[emotion_to_valence]
+        C --> E[recommend_movies emotion_es user_id]
+        A --> F[create_recommendation_cycle]
+        A --> G[save_emotion_event pre]
+        A --> H[generate_chatbot_text]
+        H --> I{Ollama disponible}
+        I -- si --> J[chatbot_fuente ollama]
+        I -- no --> K[chatbot_fuente template_fallback]
+    end
+
+    subgraph Motor_Recomendacion
+        E --> R1[Filtrar MOVIES_DF por estados_emocionales]
+        R1 --> R2{Existe historial user_id}
+        R2 -- no --> R3[Top calidad rating_count rating_mean]
+        R2 -- si --> R4[_get_user_history_rows movie_id user_rating]
+        R4 --> R5[_build_history_profile viewed_ids viewed_genres liked_genres]
+        R5 --> R6{emotion_es positiva}
+        R6 -- si --> R7[reference_genres viewed_genres priorizar novedad]
+        R6 -- no --> R8[reference_genres liked_genres o viewed priorizar similitud]
+        R7 --> R9[rank por similarity y quality]
+        R8 --> R9
+    end
+
+    J --> Z[JSON respuesta analizar]
+    K --> Z
+    R3 --> Z
+    R9 --> Z
+
+    Z --> U2[UI render tarjetas y boton Marcar vista]
+    U2 -->|POST historial visto user_rating| V[backend.server.guardar_visto]
+    V --> DB1[(view_history)]
+
+    U2 -->|POST recomendacion seguimiento texto_post| S[backend.server.seguimiento_recomendacion]
+    S --> S1[clf sobre texto_post]
+    S1 --> S2[post_emotion y post_valence]
+    S --> S3[save_emotion_event post]
+    S --> S4[save_post_recommendation_state]
+    S3 --> DB2[(emotion_events)]
+    S4 --> DB3[(recommendation_cycles)]
+    S --> SR[JSON pre_valence post_valence cambio_valencia]
+    SR --> U3[UI muestra transicion pre a post]
+
+    DB1 --> T1[GET historial]
+    DB2 --> T2[GET historial transiciones]
+    DB3 --> T2
