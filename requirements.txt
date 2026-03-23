@@ -1,26 +1,24 @@
 # Backend (API)
-Flask==3.0.2
+Flask==3.0.2 
 flask-cors==4.0.0
 requests==2.31.0
 
-# NLP and models
-transformers==4.35.2
+# Procesar lenguaje natural y modelos de lenguaje
+transformers==4.35.2 
 torch==2.0.1
 flair==0.12.2
 pysentimiento>=0.7.0
 
-# Notebook utilities
+# Usadas en los Jupyter Notebooks
 deep-translator==1.11.4
 nltk==3.8.1
 textblob==0.17.1
 datasets==2.14.6
+jupyter==1.0.0
+ipykernel==6.27.1
 
-# Data analysis and visualization
+# Analisis de datos y visualización
 pandas==2.1.4
 numpy==1.24.3
 matplotlib==3.8.3
 seaborn==0.13.1
-
-# Jupyter
-jupyter==1.0.0
-ipykernel==6.27.1

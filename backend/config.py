@@ -1,0 +1,29 @@
+from pathlib import Path
+
+# El directorio raiz del proyecto es /ValorSentimental.
+ROOT_DIR = Path(__file__).resolve().parent.parent
+# La base de datos de historial se guarda en /ValorSentimental/backend/history.db.
+HISTORY_DB_PATH = ROOT_DIR / "backend" / "history.db"
+
+# Se mapean las 6 emociones de Eckman y neutral, para traducir la salida del modelo.
+EMOTION_MAP = {
+    "joy": "alegria",
+    "sadness": "tristeza",
+    "anger": "ira",
+    "fear": "miedo",
+    "disgust": "asco",
+    "surprise": "sorpresa",
+    "others": "neutral",
+}
+
+# Se indican emociones positivas y negativas manualmente.
+POSITIVE_EMOTIONS = {"alegria", "sorpresa", "neutral"}
+NEGATIVE_EMOTIONS = {"tristeza", "ira", "miedo", "asco"}
+
+# Nombre del modelo de Ollama que se utilizara para generar texto del chatbot.
+TEXT_MODEL_NAME = "llama3.2"
+OLLAMA_URL = "http://localhost:11434/api/generate"
+# Valoracion minima para considerar que al usuario le gusto la pelicula.
+LIKE_THRESHOLD = 4.0
+# Prior de suavizado para score global (evita sesgo por pocas valoraciones).
+GLOBAL_PRIOR_COUNT = 50.0

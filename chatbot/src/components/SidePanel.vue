@@ -1,7 +1,19 @@
 <template>
   <v-col cols="12" md="4">
     <v-card class="panel-card" rounded="xl" elevation="0">
-      <v-card-title class="panel-title">Tu historial reciente</v-card-title>
+      <v-card-title class="panel-title panel-title-row">
+        <span>Tu historial reciente</span>
+        <v-btn
+          size="small"
+          variant="tonal"
+          color="error"
+          prepend-icon="mdi-delete-sweep-outline"
+          :disabled="!history.length || clearLoading"
+          @click="emit('clear-history')"
+        >
+          Borrar
+        </v-btn>
+      </v-card-title>
       <v-card-text>
         <v-list v-if="history.length" density="compact" bg-color="transparent">
           <v-list-item v-for="item in history.slice(0, 8)" :key="item.id" class="history-item">
@@ -46,7 +58,13 @@ defineProps({
     type: Array,
     default: () => [],
   },
+  clearLoading: {
+    type: Boolean,
+    default: false,
+  },
 });
+
+const emit = defineEmits(["clear-history"]);
 </script>
 
 <style scoped>
@@ -59,6 +77,13 @@ defineProps({
 .panel-title {
   font-family: "Fraunces", serif;
   letter-spacing: 0.02em;
+}
+
+.panel-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .history-item {

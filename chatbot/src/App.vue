@@ -5,7 +5,11 @@
         <AppHero :user-id-label="userIdLabel" />
 
         <v-row align="start">
-          <SidePanel :history="history" />
+          <SidePanel
+            :history="history"
+            :clear-loading="clearHistoryLoading"
+            @clear-history="clearHistory"
+          />
 
           <MessageFeed
             :messages="messages"
@@ -35,6 +39,7 @@ const loading = ref(false);
 const userId = ref("");
 const history = ref([]);
 const followupByCycle = ref({});
+const clearHistoryLoading = ref(false);
 
 const viewedMovieIds = computed(() => new Set(history.value.map((item) => String(item.movie_id))));
 const userIdLabel = computed(() => (userId.value ? userId.value.slice(0, 8) : "anon"));
@@ -163,6 +168,34 @@ async function markAsViewed(movie, dominantEmotion, sourceText, recommendationCy
     };
   } catch {
     // No bloquea la experiencia principal del chat si falla el historial.
+  }
+}
+
+async function clearHistory() {
+  if (!userId.value || clearHistoryLoading.value) return;
+
+  const confirmed = window.confirm("Se borrara tu historial de visionado. Quieres continuar?");
+  if (!confirmed) return;
+
+  clearHistoryLoading.value = true;
+  try {
+    const res = await fetch("http://localhost:5000/historial", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ user_id: userId.value }),
+    });
+
+    if (!res.ok) {
+      window.alert("No se pudo borrar el historial.");
+      return;
+    }
+
+    history.value = [];
+    window.alert("Historial borrado correctamente.");
+  } catch {
+    window.alert("No se pudo conectar con el backend para borrar el historial.");
+  } finally {
+    clearHistoryLoading.value = false;
   }
 }
 </script>
