@@ -1,21 +1,33 @@
+"""
+Este archivo se encarga de gestionar la conexion con la BD
+así como de crear las tablas iniciales necesarias para almacenar 
+el historial de visionado
+"""
+
 import sqlite3
 
 from config import HISTORY_DB_PATH
 
 
-def get_db_connection() -> sqlite3.Connection:
+def obtener_conexion_bd() -> sqlite3.Connection:
+    """
+    Crea la conexión con la base de datos SQLite
+    """
     # Cada conexion usa sqlite3.Row para acceder por nombre de columna.
-    conn = sqlite3.connect(HISTORY_DB_PATH)
-    conn.row_factory = sqlite3.Row
+    conn = sqlite3.connect(HISTORY_DB_PATH) # Se conecta a la BD en la ruta configurada
+    conn.row_factory = sqlite3.Row # Permite acceder a las filas como diccionarios por nombre de columna
     return conn
 
 
-def init_history_db() -> None:
-    with get_db_connection() as conn:
+def iniciar_historial_usuario() -> None:
+    """
+    Inicia la BD creando todas las tablas necesarias 
+    """
+    with obtener_conexion_bd() as conn:
         # Historial de visionado con rating opcional por usuario.
         conn.execute(
             """
-            CREATE TABLE IF NOT EXISTS view_history (
+            CREATE TABLE IF NOT EXISTS historial_peliculas (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 user_id TEXT NOT NULL,
                 movie_id TEXT NOT NULL,
@@ -28,21 +40,23 @@ def init_history_db() -> None:
             """
         )
         # Compatibilidad con BDs existentes creadas sin columna de valoracion.
-        columns = conn.execute("PRAGMA table_info(view_history)").fetchall()
+        columns = conn.execute("PRAGMA table_info(historial_peliculas)").fetchall()
         column_names = {row[1] for row in columns}
         if "user_rating" not in column_names:
-            conn.execute("ALTER TABLE view_history ADD COLUMN user_rating REAL")
+            conn.execute("ALTER TABLE historial_peliculas ADD COLUMN user_rating REAL")
 
         # Indices para lecturas frecuentes por usuario + fecha.
         conn.execute(
             """
-            CREATE INDEX IF NOT EXISTS idx_view_history_user_viewed_at
-            ON view_history (user_id, viewed_at DESC)
+            CREATE INDEX IF NOT EXISTS idx_historial_peliculas_user_viewed_at
+            ON historial_peliculas (user_id, viewed_at DESC)
             """
         )
+        # Crea una tabla para eventos de emocion detectada con texto analizado.
+        # Tiene para los distintos usuarios un registro del texto a analizar, la emocion detectada y cuando se hizo
         conn.execute(
             """
-            CREATE TABLE IF NOT EXISTS emotion_events (
+            CREATE TABLE IF NOT EXISTS eventos_emociones (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 user_id TEXT NOT NULL,
                 text TEXT,
@@ -53,13 +67,14 @@ def init_history_db() -> None:
         )
         conn.execute(
             """
-            CREATE INDEX IF NOT EXISTS idx_emotion_events_user_analyzed_at
-            ON emotion_events (user_id, analyzed_at DESC)
+            CREATE INDEX IF NOT EXISTS idx_eventos_emociones_user_analyzed_at
+            ON eventos_emociones (user_id, analyzed_at DESC)
             """
         )
+        # Tabla para ciclos de recomendacion con datos pre y post recomendacion.
         conn.execute(
             """
-            CREATE TABLE IF NOT EXISTS recommendation_cycles (
+            CREATE TABLE IF NOT EXISTS ciclos_recomendaciones (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 user_id TEXT NOT NULL,
                 pre_text TEXT,
@@ -78,8 +93,8 @@ def init_history_db() -> None:
         )
         conn.execute(
             """
-            CREATE INDEX IF NOT EXISTS idx_recommendation_cycles_user_created_at
-            ON recommendation_cycles (user_id, created_at DESC)
+            CREATE INDEX IF NOT EXISTS idx_ciclos_recomendaciones_user_created_at
+            ON ciclos_recomendaciones (user_id, created_at DESC)
             """
         )
         conn.commit()
