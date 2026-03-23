@@ -1,0 +1,78 @@
+<template>
+  <v-col cols="12" md="4">
+    <v-card class="panel-card" rounded="xl" elevation="0">
+      <v-card-title class="panel-title">Tu historial reciente</v-card-title>
+      <v-card-text>
+        <v-list v-if="history.length" density="compact" bg-color="transparent">
+          <v-list-item v-for="item in history.slice(0, 8)" :key="item.id" class="history-item">
+            <template #title>
+              <span class="history-movie">{{ item.title || item.movie_id }}</span>
+            </template>
+            <template #subtitle>
+              <span class="history-meta">
+                {{ item.emotion || "neutral" }}{{ item.user_rating != null ? ` · ${item.user_rating}/5` : "" }}
+              </span>
+            </template>
+          </v-list-item>
+        </v-list>
+        <v-alert v-else type="info" variant="tonal" density="comfortable">
+          Aun no hay peliculas marcadas como vistas.
+        </v-alert>
+      </v-card-text>
+    </v-card>
+
+    <v-card class="panel-card mt-4" rounded="xl" elevation="0">
+      <v-card-title class="panel-title">Como funciona</v-card-title>
+      <v-card-text>
+        <v-list density="compact" bg-color="transparent">
+          <v-list-item prepend-icon="mdi-emoticon-outline" title="Estado positivo">
+            <template #subtitle>Prioriza recomendaciones nuevas frente a tu historial.</template>
+          </v-list-item>
+          <v-list-item prepend-icon="mdi-heart-outline" title="Estado negativo">
+            <template #subtitle>Busca peliculas mas cercanas a lo que te gusto.</template>
+          </v-list-item>
+          <v-list-item prepend-icon="mdi-chart-bell-curve" title="Seguimiento post-visionado">
+            <template #subtitle>Compara emocion y valencia antes y despues.</template>
+          </v-list-item>
+        </v-list>
+      </v-card-text>
+    </v-card>
+  </v-col>
+</template>
+
+<script setup>
+defineProps({
+  history: {
+    type: Array,
+    default: () => [],
+  },
+});
+</script>
+
+<style scoped>
+.panel-card {
+  border: 1px solid color-mix(in srgb, var(--vs-border), transparent 40%);
+  background: var(--vs-panel);
+  backdrop-filter: blur(5px);
+}
+
+.panel-title {
+  font-family: "Fraunces", serif;
+  letter-spacing: 0.02em;
+}
+
+.history-item {
+  border-radius: 10px;
+  margin-bottom: 3px;
+  background: #ffffff05;
+}
+
+.history-movie {
+  color: #f0f6ff;
+  font-weight: 600;
+}
+
+.history-meta {
+  color: var(--vs-muted);
+}
+</style>
