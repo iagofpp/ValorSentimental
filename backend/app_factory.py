@@ -1,214 +1,259 @@
-from datetime import datetime, timezone
+"""
+Este archivo define la funcion create_app() encargada de crear y configurar la app
+cargando los modelos, los datasets y definiendo rutas. 
+Contiene los endpoints
+"""
 
+from datetime import datetime, timezone
 from flask import Flask, jsonify, request
 from flask_cors import CORS
-
 from config import POSITIVE_EMOTIONS
-from db import init_history_db
+from db import iniciar_historial_usuario
 from repositories.history_repository import (
-    create_recommendation_cycle,
-    delete_user_history,
-    get_history_items,
-    get_last_emotion_event,
-    get_last_viewed_between,
-    get_recommendation_cycle,
-    get_transition_items,
-    insert_view_history,
-    save_emotion_event,
-    save_post_recommendation_state,
+    borrar_historial_usuario,
+    obtener_peliculas_del_historial,
+    añadir_evento_emocional,
+    crear_ciclo_recomendacion,
+    obtener_ciclo_recomendacion,
+    guardar_estado_posterior,
+    obtener_ultima_emocion,
+    obtener_pelicula_vista_entre,
+    añadir_pelicula_a_historial,
+    obtener_relacion_pelicula_emocion,
 )
-from services.chatbot_service import generate_chatbot_text
-from services.emotion_service import analyze_text, create_emotion_classifier, mapeo_emocion_valencia
-from services.recommender_service import cargar_dataset_movies, recommend_movies
+from services.chatbot_service import generar_texto_chatbot
+from services.emotion_service import analizar_texto, crear_clasificador_emociones
+from services.recommender_service import cargar_dataset_movies, recomendar_peliculas
 
 
 def create_app() -> Flask:
+    """
+    Funcion que crea y configura la app Flask, cargando el modelo de clasificacion de emociones,
+    el dataset de peliculas y definiendo las rutas para analizar texto, hacer seguimiento de recomendaciones y gestionar el historial de peliculas vistas.
+    Se inicializa el modelo y el dataset una sola vez al crear la app
+
+    Returns: 
+        - La instancia de la app Flask configurada y lista para ejecutar.
+    """
     # Crea la aplicacion Flask y habilita CORS para peticiones del frontend.
     app = Flask(__name__)
     CORS(app)
 
     # Inicializacion unica de modelo, dataset y esquema de base de datos.
     print("Cargando modelo...")
-    clf = create_emotion_classifier()
+    modelo = crear_clasificador_emociones()
 
-    movies_df, global_rating_mean = cargar_dataset_movies()
-    init_history_db()
+    movies_df, media_rating_global = cargar_dataset_movies()
+    iniciar_historial_usuario()
     print(
         f"Listo. Dataset de recomendaciones: {len(movies_df)} peliculas "
-        f"(rating global medio={global_rating_mean:.3f})"
+        f"(rating global medio={media_rating_global:.3f})"
     )
 
     @app.route("/analizar", methods=["POST"])
     def analizar():
-        # Flujo principal: clasificar emocion y devolver recomendaciones.
-        texto = request.json.get("texto", "")
+        """
+        Endpoint para analizar el texto del usuario, detectar su emocion dominante, 
+        recomendar peliculas en base a esa emocion, y generar una respuesta del chatbot 
+        que explique el estado emocional y las recomendaciones dadas.
+        """
+        # Obtiene texto y usuario del request
+        texto = request.json.get("texto", "") # Si no hay se asume vacio
         user_id = str(request.json.get("user_id", "")).strip()
-        previous_event = get_last_emotion_event(user_id)
-        analyzed_at = datetime.now(timezone.utc).isoformat()
+        emocion_previa = obtener_ultima_emocion(user_id)
+        momento_analisis = datetime.now(timezone.utc).isoformat()
 
-        resultado, dominant_es, dominant_valence = analyze_text(clf, texto)
-        recomendaciones = recommend_movies(
-            emotion_es=dominant_es,
-            user_id=user_id,
-            limit=12,
-            movies_df=movies_df,
-            global_rating_mean=global_rating_mean,
+        # Se analiza el texto y se recomiendan peliculas en base a la emocion dominante detectada.
+        resultado, dominant_es, dominant_valence = analizar_texto(modelo, texto)
+        recomendaciones = recomendar_peliculas(
+            emotion_es = dominant_es,
+            user_id = user_id,
+            limit = 12,
+            movies_df = movies_df,
+            media_global_ratings = media_rating_global,
         )
+        # Se indica un modo de recomendacion
         recommendation_mode = "diferente" if dominant_es in POSITIVE_EMOTIONS else "similar"
 
-        cycle_id = create_recommendation_cycle(
-            user_id=user_id,
-            pre_text=texto,
-            pre_emotion=dominant_es,
-            pre_valence=dominant_valence,
-            recommendation_mode=recommendation_mode,
-            created_at=analyzed_at,
+        cycle_id = crear_ciclo_recomendacion(
+            user_id = user_id,
+            pre_text = texto,
+            pre_emotion = dominant_es,
+            pre_valence = dominant_valence,
+            recommendation_mode = recommendation_mode,
+            created_at = momento_analisis,
         )
 
-        save_emotion_event(user_id=user_id, text=texto, emotion=dominant_es, analyzed_at=analyzed_at)
+        # Se añade el evento emocional al historial del usuario para seguimiento futuro.
+        añadir_evento_emocional(user_id = user_id, text = texto, emotion = dominant_es, momento_analisis = momento_analisis)
 
         # Si existe evento anterior, se busca pelicula puente entre ambos estados.
-        transition_movie = None
-        if previous_event:
-            transition_movie = get_last_viewed_between(
-                user_id=user_id,
-                start_iso=previous_event.get("analyzed_at", ""),
-                end_iso=analyzed_at,
+        pelicula_de_transicion = None
+        if emocion_previa:
+            pelicula_de_transicion = obtener_pelicula_vista_entre(
+                user_id = user_id,
+                start_iso = emocion_previa.get("momento_analisis", ""),
+                end_iso = momento_analisis,
             )
 
-        chatbot_text, chatbot_source = generate_chatbot_text(
+        # Se genera el texto del chatbot explicando 
+        chatbot_text, chatbot_source = generar_texto_chatbot(
             dominant_emotion=dominant_es,
-            recommendation_mode=recommendation_mode,
-            recommendations=recomendaciones,
-            previous_event=previous_event,
-            transition_movie=transition_movie,
+            recommendation_mode = recommendation_mode,
+            recommendations = recomendaciones,
+            emocion_previa = emocion_previa,
+            pelicula_de_transicion = pelicula_de_transicion,
         )
 
+        # Se devuelve toda la informacion relevante al frontend en un JSON para mostrar al usuario.
         return jsonify(
             {
                 "emociones": resultado,
                 "emocion_dominante": dominant_es,
                 "valencia_dominante": dominant_valence,
-                "emocion_anterior": previous_event.get("emotion") if previous_event else None,
+                "emocion_anterior": emocion_previa.get("emotion") if emocion_previa else None,
                 "modo_recomendacion": recommendation_mode,
                 "ciclo_recomendacion_id": cycle_id,
                 "chatbot_texto": chatbot_text,
                 "chatbot_fuente": chatbot_source,
-                "pelicula_transicion": transition_movie,
+                "pelicula_transicion": pelicula_de_transicion,
                 "recomendaciones": recomendaciones,
             }
         )
 
     @app.route("/recomendacion/seguimiento", methods=["POST"])
     def seguimiento_recomendacion():
-        # Captura estado post-visionado para medir cambio emocional.
+        """
+        Endpoint para seguir las recomendaciones hechas al usuario, capturando su estado emocional 
+        posterior a ver las peliculas recomendadas y midiendo cambios emocionales.
+        """
+        # Se obtiene el payload del request 
         payload = request.json or {}
-        user_id = str(payload.get("user_id", "")).strip()
-        post_text = str(payload.get("texto_post", "")).strip()
-        movie_id = str(payload.get("movie_id", "")).strip()
-        movie_title = str(payload.get("title", "")).strip()
+        # Se obtienen del payload los campos necesarios
+        user_id = str(payload.get("user_id", "")).strip() 
+        texto_posterior = str(payload.get("texto_post", "")).strip()
+        id_pelicula = str(payload.get("id_pelicula", "")).strip()
+        titulo_pelicula = str(payload.get("title", "")).strip()
 
+        # Se valida que el ciclo de recomendacion exista
         try:
             cycle_id = int(payload.get("ciclo_recomendacion_id", 0))
         except (TypeError, ValueError):
             cycle_id = 0
-
-        if not user_id or not cycle_id or not post_text:
+        
+        # Si alguno de los campos no existen se devuelve un error
+        if not user_id or not cycle_id or not texto_posterior:
             return jsonify({"error": "user_id, ciclo_recomendacion_id y texto_post son obligatorios"}), 400
 
-        cycle = get_recommendation_cycle(cycle_id=cycle_id, user_id=user_id)
+        # Se obtiene el ciclo de recomendacion para validar que exista y obtener su emocion previa.
+        cycle = obtener_ciclo_recomendacion(cycle_id=cycle_id, user_id=user_id)
         if not cycle:
             return jsonify({"error": "ciclo de recomendacion no encontrado"}), 404
 
-        analyzed_at = datetime.now(timezone.utc).isoformat()
-        result_post, post_emotion, post_valence = analyze_text(clf, post_text)
+        # Se analiza el texto posterior para detectar emocion y valencia,
+        momento_analisis = datetime.now(timezone.utc).isoformat()
+        result_post, emocion_posterior, valencia_posterior = analizar_texto(modelo, texto_posterior)
 
-        save_emotion_event(user_id=user_id, text=post_text, emotion=post_emotion, analyzed_at=analyzed_at)
-        save_post_recommendation_state(
+        # Se registra la emocion posterior al visionado en el historial
+        añadir_evento_emocional(user_id = user_id, text = texto_posterior, emotion = emocion_posterior, momento_analisis = momento_analisis)
+        # Se modifica el ciclo de recomendacion anterior con la informacion posterior
+        guardar_estado_posterior(
             cycle_id=cycle_id,
-            user_id=user_id,
-            post_text=post_text,
-            post_emotion=post_emotion,
-            post_valence=post_valence,
-            post_analyzed_at=analyzed_at,
-            movie_id=movie_id,
-            movie_title=movie_title,
+            user_id = user_id,
+            texto_posterior = texto_posterior,
+            emocion_posterior = emocion_posterior,
+            valencia_posterior = valencia_posterior,
+            post_momento_analisis = momento_analisis,
+            id_pelicula = id_pelicula,
+            titulo_pelicula = titulo_pelicula,
         )
 
         return jsonify(
             {
                 "ciclo_recomendacion_id": cycle_id,
-                "movie_id": movie_id,
-                "title": movie_title,
+                "id_pelicula": id_pelicula,
+                "title": titulo_pelicula,
                 "pre_emotion": cycle.get("pre_emotion"),
                 "pre_valence": cycle.get("pre_valence"),
-                "post_emotion": post_emotion,
-                "post_valence": post_valence,
-                "cambio_emocional": cycle.get("pre_emotion") != post_emotion,
-                "cambio_valencia": cycle.get("pre_valence") != post_valence,
+                "emocion_posterior": emocion_posterior,
+                "valencia_posterior": valencia_posterior,
+                "cambio_emocional": cycle.get("pre_emotion") != emocion_posterior,
+                "cambio_valencia": cycle.get("pre_valence") != valencia_posterior,
                 "emociones_post": result_post,
             }
         )
 
     @app.route("/historial/visto", methods=["POST"])
     def guardar_visto():
+        """
+        Guarda una pelicula vista junto a su valoracion del usuario en el historial
+        """
         # Guarda una pelicula vista junto a su valoracion del usuario.
         payload = request.json or {}
         user_id = str(payload.get("user_id", "")).strip()
-        movie_id = str(payload.get("movie_id", "")).strip()
+        id_pelicula = str(payload.get("id_pelicula", "")).strip()
 
-        if not user_id or not movie_id:
-            return jsonify({"error": "user_id y movie_id son obligatorios"}), 400
+        # Si no existen usuario o pelicula se devuelve un error
+        if not user_id or not id_pelicula:
+            return jsonify({"error": "user_id y id_pelicula son obligatorios"}), 400
 
-        viewed_at = datetime.now(timezone.utc).isoformat()
-        title = str(payload.get("title", "")).strip()
-        emotion = str(payload.get("emotion", "")).strip()
-        session_text = str(payload.get("session_text", "")).strip()
-        user_rating_raw = payload.get("user_rating")
-        user_rating = None
-        if user_rating_raw is not None and str(user_rating_raw).strip() != "":
+        # Se obtiene el momento actual para registrar cuando se vio la pelicula y se extrae la info del payload
+        momento_visionado = datetime.now(timezone.utc).isoformat()
+        titulo_pelicula = str(payload.get("title", "")).strip()
+        emocion = str(payload.get("emotion", "")).strip()
+        texto = str(payload.get("session_text", "")).strip()
+        rating_usuario_raw = payload.get("user_rating")
+        rating_usuario = None
+        # Se valida que la valoracion del usuario sea un numero entre 1 y 5, si no es asi se devuelve un error.
+        if rating_usuario_raw is not None and str(rating_usuario_raw).strip() != "":
             try:
-                user_rating = float(user_rating_raw)
+                rating_usuario = float(rating_usuario_raw)
             except (TypeError, ValueError):
-                return jsonify({"error": "user_rating debe ser numerica entre 1 y 5"}), 400
-            if user_rating < 1 or user_rating > 5:
-                return jsonify({"error": "user_rating debe estar entre 1 y 5"}), 400
+                return jsonify({"error": "rating_usuario debe ser numerica entre 1 y 5"}), 400
+            if rating_usuario < 1 or rating_usuario > 5:
+                return jsonify({"error": "rating_usuario debe estar entre 1 y 5"}), 400
 
-        inserted_id = insert_view_history(
-            user_id=user_id,
-            movie_id=movie_id,
-            title=title,
-            emotion=emotion,
-            user_rating=user_rating,
-            session_text=session_text,
-            viewed_at=viewed_at,
+        id_pelicula_anadida = añadir_pelicula_a_historial(
+            user_id = user_id,
+            id_pelicula = id_pelicula,
+            title = titulo_pelicula,
+            emotion = emocion,
+            user_rating = rating_usuario,
+            session_text = texto,
+            momento_visionado = momento_visionado,
         )
 
         return jsonify(
             {
-                "id": inserted_id,
+                "id": id_pelicula_anadida,
                 "user_id": user_id,
-                "movie_id": movie_id,
-                "title": title,
-                "emotion": emotion,
-                "user_rating": user_rating,
-                "session_text": session_text,
-                "viewed_at": viewed_at,
+                "id_pelicula": id_pelicula,
+                "title": titulo_pelicula,
+                "emotion": emocion,
+                "user_rating": rating_usuario,
+                "session_text": texto,
+                "momento_visionado": momento_visionado,
             }
         ), 201
 
     @app.route("/historial", methods=["GET", "DELETE"])
     def obtener_historial():
+        """
+        Endpoint encargado de obtener el historial de peliculas vistas por un usuario
+        o borrar todo el historial de un usuario segun el metodo HTTP utilizado.
+        """
         # GET lista historial; DELETE borra historial del usuario.
         if request.method == "DELETE":
             payload = request.json or {}
             user_id = str(payload.get("user_id", "") or request.args.get("user_id", "")).strip()
             if not user_id:
                 return jsonify({"error": "user_id es obligatorio"}), 400
-
-            deleted = delete_user_history(user_id)
+            
+            # Se borra el historial y se devuelve un mensaje indicandolo
+            deleted = borrar_historial_usuario(user_id)
             return jsonify({"ok": True, "user_id": user_id, "deleted": deleted})
 
+        # En caso de no ser DELETE
         user_id = str(request.args.get("user_id", "")).strip()
         if not user_id:
             return jsonify({"error": "user_id es obligatorio"}), 400
@@ -217,13 +262,17 @@ def create_app() -> Flask:
             limit = int(request.args.get("limit", 30))
         except ValueError:
             limit = 30
-
+        
         limit = max(1, min(limit, 200))
-        historial = get_history_items(user_id=user_id, limit=limit)
+        # Se obtienen las peliculas del historial del usuario con el limite indicado.
+        historial = obtener_peliculas_del_historial(user_id=user_id, limit=limit)
         return jsonify({"items": historial, "count": len(historial)})
 
     @app.route("/historial/transiciones", methods=["GET"])
     def obtener_transiciones():
+        """
+        Endpoint encargado de obtener peliculas asociadas a cambios emocionales entre eventos
+        """
         # Devuelve peliculas asociadas a cambios de emocion entre eventos.
         user_id = str(request.args.get("user_id", "")).strip()
         if not user_id:
@@ -234,8 +283,9 @@ def create_app() -> Flask:
         except ValueError:
             limit = 20
 
-        limit = max(1, min(limit, 100))
-        items = get_transition_items(user_id=user_id, limit=limit)
+        limit = max(1, min(limit, 100)) # Limite entre 1 y 100 para evitar consultas muy grandes
+        # Se obtienen las peliculas asociadas a cambios emocionales entre eventos del historial del usuario.
+        items = obtener_relacion_pelicula_emocion(user_id=user_id, limit=limit)
         return jsonify({"items": items, "count": len(items)})
 
     return app

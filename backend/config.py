@@ -1,3 +1,8 @@
+"""
+Este archivo contiene rutas, constantes y configuracion como modelos pre-cargados 
+que se utilizan en varias partes del backend. 
+"""
+
 from pathlib import Path
 
 # El directorio raiz del proyecto es /ValorSentimental.
