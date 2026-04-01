@@ -68,7 +68,7 @@ def create_app() -> Flask:
         recomendaciones = recomendar_peliculas(
             emotion_es = dominant_es,
             user_id = user_id,
-            limit = 12,
+            limit = 5, # Se deben recomendar entre 3 y 5 para no abrumar al usuario
             movies_df = movies_df,
             media_global_ratings = media_rating_global,
         )
