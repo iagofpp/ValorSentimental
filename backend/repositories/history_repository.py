@@ -160,7 +160,78 @@ def obtener_ciclo_recomendacion(cycle_id: int, user_id: str) -> dict | None:
         ).fetchone() # Se usa fetchone porque solo hay un ciclo correspondiente
     return dict(fila) if fila else None
 
+def obtener_ciclos_usuario(user_id: str, limit: int = 500) -> list[dict]:
+    """
+    Funcion encargada de extraer todos los ciclos de recomendacion para poder aprender a inferir
 
+    Args:
+        - user_id: Identificador del usuario a obtener ciclos
+        - limit: num maximo de ciclos a obtener
+    Returns:
+        - Array con los ciclos de recomendacion del usuario
+    """
+    if not user_id:
+        return []
+    with obtener_conexion_bd() as conn:
+        filas = conn.execute(
+            """
+            SELECT id, user_id, pre_emotion, pre_valence, recommendation_mode, created_at,
+                   selected_movie_id,
+                   post_emotion, post_valence, post_analyzed_at
+            FROM ciclos_recomendaciones
+            WHERE user_id = ?
+              AND selected_movie_id IS NOT NULL
+              AND post_emotion IS NOT NULL
+            ORDER BY created_at DESC
+            LIMIT ?
+            """,
+            (user_id, limit),
+        ).fetchall()
+    return [dict(f) for f in filas]
+
+def obtener_rating_pelicula_recomendada(
+    user_id: str,
+    movie_id: str,
+    center_iso: str,
+    window_minutes: int = 240,
+) -> float | None:
+    """
+    Funcion que devuelve el rating del historial para esa película visto cerca del instante del ciclo.
+    Como el rating de la pelicula recomendada no se almacena en el ciclo de recomendacion se accede al hisrtoal
+
+    Args:
+        - user_id: Identificador del usuario que ha visto la pelicula
+        - movie_id: Identificador de la pelicula recomendada que ha visto
+        - center_iso: 
+        - window_minutes:
+    Returns:
+        -
+    """
+    if not user_id or not movie_id or not center_iso:
+        return None
+
+    with obtener_conexion_bd() as conn:
+        fila = conn.execute(
+            """
+            SELECT user_rating, viewed_at
+            FROM historial_peliculas
+            WHERE user_id = ?
+              AND movie_id = ?
+              AND viewed_at >= datetime(?, '-' || ? || ' minutes')
+              AND viewed_at <= datetime(?, '+' || ? || ' minutes')
+            ORDER BY ABS(strftime('%s', viewed_at) - strftime('%s', ?)) ASC
+            LIMIT 1
+            """,
+            (user_id, movie_id, center_iso, window_minutes, center_iso, window_minutes, center_iso),
+        ).fetchone()
+
+    if not fila:
+        return None
+    try:
+        return float(fila["user_rating"]) if fila["user_rating"] is not None else None
+    except (TypeError, ValueError, KeyError):
+        return None
+        
 def guardar_estado_posterior(
     cycle_id: int,
     user_id: str,
