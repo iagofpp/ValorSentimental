@@ -323,7 +323,7 @@ def _mejora_emocional(ciclo: dict) -> bool:
     emocion_posterior = (ciclo.get("post_emotion") or "").strip()
     return emocion_posterior in POSITIVE_EMOTIONS
 
-def _score_emocional_pelicula(
+def _score_emocional_ciclos(
     ciclos: list[dict],
     user_id: str,
     emocion_actual: str,
@@ -338,7 +338,7 @@ def _score_emocional_pelicula(
     acierto_peli = defaultdict(int)
 
     for c in ciclos_ctx:
-        movie_id = str(c.get("movie_id") or "").strip()
+        movie_id = str(c.get("selected_movie_id") or "").strip()
         # Si hay un ciclo de recomendacion sin pelicula asociada todavia se pasa
         if not movie_id: 
             continue
@@ -355,6 +355,10 @@ def _score_emocional_pelicula(
         s = acierto_peli.get(movie_id, 0)
         scores[movie_id] = (s + alpha) / (n + alpha + beta)
     return scores
+
+def _score_emo_peli(r: dict) -> float:
+    mid = str(r.get("movieId", "")).strip()
+    return float(emotional_scores.get(mid, 0.5))
         
 def recomendar_peliculas(
     emotion_es: str,
@@ -400,8 +404,8 @@ def recomendar_peliculas(
     # Si el usuario tiene historial, se recomienda entre las peliculas no vistas; si no tiene historial, se recomienda entre todas las peliculas.
     peliculas_candidatas = peliculas_no_vistas if peliculas_no_vistas else movies_df
 
-    ciclos = obtener_ciclos_recomendaciones_usuario(user_id, limit=500)
-    emotional_scores = _score_emocional_por_pelicula(ciclos, user_id, emotion_es)
+    ciclos = obtener_ciclos_usuario(user_id, limit=500)
+    emotional_scores = _score_emocional_pelicula(ciclos, user_id, emotion_es)
 
     if not peliculas_candidatas:
         return []
@@ -427,7 +431,7 @@ def recomendar_peliculas(
 
     if is_positive:
         # Filtrar fuera del top2
-        outside = [r for r in peliculas_candidatas if not (_obtener_generos_pelicula(r) & comfort_genres)]
+        outside = [r for r in peliculas_candidatas if not (_obtener_generos_pelicula(r) & zona_confort)]
         base = outside if outside else peliculas_candidatas
     
         # Ordenar por (más lejos del top2) y desempatar por calidad
@@ -435,6 +439,7 @@ def recomendar_peliculas(
             base,
             key=lambda r: (
                 _distancia_zona_confort(r, zona_confort, ranking_generos),
+                _score_emo_peli(r),
                 _puntuacion_calidad_global(r, media_global_ratings),
             ),
             reverse=True,
@@ -447,7 +452,7 @@ def recomendar_peliculas(
         # Ordenar por calidad global
         ranked = sorted(
             base,
-            key=lambda r: _puntuacion_calidad_global(r, media_global_ratings),
+            key=lambda r: (_score_emo_peli(r), _puntuacion_calidad_global(r, media_global_ratings)),
             reverse=True,
         )
 
