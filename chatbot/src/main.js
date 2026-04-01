@@ -11,21 +11,24 @@ const vuetify = createVuetify({
 	directives,
 	theme: {
 		defaultTheme: "sentimental",
-		themes: {
-			sentimental: {
-				dark: true,
-				colors: {
-					background: "#0e1a2b",
-					surface: "#102033",
-					primary: "#f59e0b",
-					secondary: "#0ea5e9",
-					success: "#10b981",
-					error: "#ef4444",
-					info: "#38bdf8",
-					warning: "#f97316",
-				},
-			},
-		},
+		defaultTheme: 'vsLight',
+    themes: {
+      vsLight: {
+        dark: false,
+        colors: {
+          background: '#f6f7fb',
+          surface: '#ffffff',
+          primary: '#3b82f6',
+        },
+      },
+      vsDark: {
+        dark: true,
+        colors: {
+          background: '#0b1220',
+          surface: '#0f172a',
+          primary: '#60a5fa',
+        },
+      },
 	},
 	icons: {
 		defaultSet: "mdi",
