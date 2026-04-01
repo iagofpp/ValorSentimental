@@ -11,11 +11,14 @@ El motor adapta su estrategia segun el estado emocional:
 
 import csv
 import random
-from collections import Counter
+from collections import Counter, defaultdict
 
 from config import GLOBAL_PRIOR_COUNT, LIKE_THRESHOLD, POSITIVE_EMOTIONS, ROOT_DIR
-from repositories.history_repository import obtener_historial_usuario
-
+from repositories.history_repository import (
+    obtener_historial_usuario,
+    obtener_ciclos_usuario,
+    obtener_rating_pelicula_recomendada,
+)
 
 def _cargar_estadisticas_ratings() -> tuple[dict[str, tuple[float, int]], float]:
     """
@@ -306,8 +309,53 @@ def _esta_zona_confort(row: dict, zona_confort: set[str]) -> bool:
         generos = _obtener_generos_pelicula(row)
         # Se devuelve si existe interseccion de los dos conjuntos
         return bool(generos & zona_confort)
-    
 
+def _mejora_emocional(ciclo: dict) -> bool:
+    """
+    Funcion que se encarga de comprobar si se ha producido una mejora emocional despues de la recomendacionç
+    Se considera mejora si el estado emocional posterior es positivo
+
+    Args: 
+        - ciclo: ciclo de recomendacion del que obtener la emocion posterior a la recomendacion
+    Returns:
+        - Boolean si la emocion posterior es positiva (true) o negativa (false)
+    """
+    emocion_posterior = (ciclo.get("post_emotion") or "").strip()
+    return emocion_posterior in POSITIVE_EMOTIONS
+
+def _score_emocional_pelicula(
+    ciclos: list[dict],
+    user_id: str,
+    emocion_actual: str,
+) -> dict[str, float]:
+    """
+    """
+    ciclos_ctx = [c for c in ciclos if (c.get("pre_emotion") or "").strip() == (emocion_actual or "").strip()]
+    if not ciclos_ctx:
+        return {}
+
+    total_peli = defaultdict(int)
+    acierto_peli = defaultdict(int)
+
+    for c in ciclos_ctx:
+        movie_id = str(c.get("movie_id") or "").strip()
+        # Si hay un ciclo de recomendacion sin pelicula asociada todavia se pasa
+        if not movie_id: 
+            continue
+
+        rating = obtener_rating_pelicula_recomendada(user_id, movie_id, c.get("created_at") or "")
+        total_peli[movie_id] += 1
+        if _mejora_emocional(c):
+            acierto_peli[movie_id] += 1
+
+    # Suavizado para no inflar con pocos casos 
+    alpha, beta = 1, 1
+    scores = {}
+    for movie_id, n in total_peli.items():
+        s = acierto_peli.get(movie_id, 0)
+        scores[movie_id] = (s + alpha) / (n + alpha + beta)
+    return scores
+        
 def recomendar_peliculas(
     emotion_es: str,
     user_id: str,
@@ -351,6 +399,9 @@ def recomendar_peliculas(
     peliculas_no_vistas = [row for row in movies_df if str(row.get("movieId", "")).strip() not in peliculas_vistas]
     # Si el usuario tiene historial, se recomienda entre las peliculas no vistas; si no tiene historial, se recomienda entre todas las peliculas.
     peliculas_candidatas = peliculas_no_vistas if peliculas_no_vistas else movies_df
+
+    ciclos = obtener_ciclos_recomendaciones_usuario(user_id, limit=500)
+    emotional_scores = _score_emocional_por_pelicula(ciclos, user_id, emotion_es)
 
     if not peliculas_candidatas:
         return []
