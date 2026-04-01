@@ -405,7 +405,7 @@ def recomendar_peliculas(
     peliculas_candidatas = peliculas_no_vistas if peliculas_no_vistas else movies_df
 
     ciclos = obtener_ciclos_usuario(user_id, limit=500)
-    emotional_scores = _score_emocional_pelicula(ciclos, user_id, emotion_es)
+    emotional_scores = _score_emocional_ciclos(ciclos, user_id, emotion_es)
 
     if not peliculas_candidatas:
         return []
