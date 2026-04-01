@@ -344,7 +344,7 @@ def recomendar_peliculas(
     # Creacion de la zona de comfort (2 generos mas vistos)
     # Se devuelve los generos ordenados por frecuencia usando most.common() de la clase Counter
     top_generos = [g for g, _ in contador_generos_vistos.most_common()]
-    zona_confort = set[top_generos[:2] # La zona de confort son los dos generos mas visitados
+    zona_confort = set(top_generos[:2]) # La zona de confort son los dos generos mas visitados
     # Se convierte el ranking a un diccionario donde la clave es el genero y el valor su posicion en el ranking
     ranking_generos = {g:i for i, g in enumerate(top_generos)}
 
@@ -371,91 +371,33 @@ def recomendar_peliculas(
         # Se seleccionan aleatoriamente del pool para fomentar diversidad entre usuarios sin historial, evitando recomendar siempre las mismas peliculas.
         return random.sample(candidate_pool, k=limit)
 
-    if tiene_historial and zona_confort:
-        candidatas_confort = [r for r in peliculas_candidatas if _esta_zona_confort(r, zona_confort)]
-        if candidatas_confort:
-            peliculas_candidatas = candidatas_confort
-
     # En caso de SI HABER HISTORIAL se comprobara si la emocion es positiva o negativa
     is_positive = emotion_es in POSITIVE_EMOTIONS
 
     if is_positive:
-        # Emocion positiva: mayor peso a novedad sin perder calidad.
-        # La proporcion es 0.25 para preferencia personal, 0.30 para calidad global, 0.20 para diversidad + 0.25 para d zona de confort 
-        """ranked = sorted(
-            peliculas_candidatas,
-            key=lambda r: (
-                0.25 * _puntuacion_preferencia_personal(r, medias_rating_por_genero, generos_vistos)
-                + 0.30 * _puntuacion_calidad_global(r, media_global_ratings)
-                + 0.20 * (1.0 - _similitud_con_historial(r, generos_vistos))
-                + 0.25 * _distancia_zona_confort(r, zona_confort, ranking_generos)
-            ),
-            reverse=True,
-        )
-        
-        # Ahora pasa a usar directamente la distancia a la zona de confort
-        ranked = sorted(
-            peliculas_candidatas,
-            key=lambda r: (
-                0.25 * _puntuacion_preferencia_personal(r, medias_rating_por_genero, generos_vistos)
-                + 0.30 * _puntuacion_calidad_global(r, media_global_ratings)
-                + 0.45 * _distancia_a_comfort_zone(r, comfort_genres, genre_rank)  # más lejos del top2 => mejor
-            ),
-            reverse=True,
-        )"""
-
-        # 1) filtrar fuera del top2
+        # Filtrar fuera del top2
         outside = [r for r in peliculas_candidatas if not (_obtener_generos_pelicula(r) & comfort_genres)]
-    
-        # fallback si el filtro deja vacío
         base = outside if outside else peliculas_candidatas
     
-        # 2) ordenar por (más lejos del top2) y desempatar por calidad
+        # Ordenar por (más lejos del top2) y desempatar por calidad
         ranked = sorted(
             base,
             key=lambda r: (
-                _distancia_a_top2(r, comfort_genres, genre_rank),
+                _distancia_zona_confort(r, zona_confort, ranking_generos),
                 _puntuacion_calidad_global(r, media_global_ratings),
             ),
             reverse=True,
         )
     else:
-        """
-        # Emocion negativa: mayor peso a preferencia personal + similitud.
-        # La proporcion es 0.55 para preferencia personal, 0.30 para calidad global, 0.05 para similitud con historial y 0.15 para zona confort
-        reference_genres = generos_gustados if generos_gustados else generos_vistos
+        # Filtrar dentro del top2
+        inside = [r for r in peliculas_candidatas if _obtener_generos_pelicula(r) & zona_confort]
+        base = inside if inside else peliculas_candidatas
+    
+        # Ordenar por calidad global
         ranked = sorted(
-            peliculas_candidatas,
-            key=lambda r: (
-                0.55 * _puntuacion_preferencia_personal(r, medias_rating_por_genero, reference_genres)
-                + 0.25 * _puntuacion_calidad_global(r, media_global_ratings)
-                + 0.05 * _similitud_con_historial(r, reference_genres)
-                + 0.15 * (1.0 - _distancia_zona_confort(r, zona_confort, ranking_generos)
-            ),
+            base,
+            key=lambda r: _puntuacion_calidad_global(r, media_global_ratings),
             reverse=True,
         )
-
-        ranked = sorted(
-            peliculas_candidatas,
-            key=lambda r: (
-                0.55 * _puntuacion_preferencia_personal(r, medias_rating_por_genero, reference_genres)
-                + 0.30 * _puntuacion_calidad_global(r, media_global_ratings)
-                + 0.15 * (1.0 - _distancia_a_comfort_zone(r, comfort_genres, genre_rank))  # más cerca del top2 => mejor
-            ),
-            reverse=True,
-        )"""
-        
-    # 1) filtrar dentro del top2
-    inside = [r for r in peliculas_candidatas if _obtener_generos_pelicula(r) & zona_confort]
-
-    # fallback si el filtro deja vacío
-    base = inside if inside else peliculas_candidatas
-
-    # 2) ordenar por calidad global
-    ranked = sorted(
-        base,
-        key=lambda r: _puntuacion_calidad_global(r, media_global_ratings),
-        reverse=True,
-    )
 
     return ranked[:limit]
