@@ -174,9 +174,11 @@ defineEmits(["mark-viewed", "update:input", "analyze"]);
 
 <style scoped>
 .chat-card {
-  border: 1px solid color-mix(in srgb, var(--vs-border), transparent 40%);
+  border: 1.5px solid var(--vs-border);
   background: var(--vs-panel);
-  backdrop-filter: blur(5px);
+  backdrop-filter: blur(20px) saturate(120%);
+  -webkit-backdrop-filter: blur(20px) saturate(120%);
+  box-shadow: 0 8px 32px rgba(212, 175, 55, 0.1), inset 0 0 30px rgba(212, 175, 55, 0.03);
 }
 
 .feed-scroll {
@@ -211,16 +213,21 @@ defineEmits(["mark-viewed", "update:input", "analyze"]);
 
 .user-bubble {
   max-width: 78%;
-  padding: 10px 14px;
-  background: linear-gradient(125deg, #f59e0b, #f97316);
+  padding: 12px 16px;
+  background: linear-gradient(135deg, #f59e0b, #f97316);
   color: #1f1100;
   font-weight: 600;
+  box-shadow: 0 8px 20px rgba(245, 158, 11, 0.4);
+  border-radius: 18px;
 }
 
 .result-card {
-  border: 1px solid #4f6882;
+  border: 1.5px solid;
   border-left: 4px solid;
-  background: #0f2135bf;
+  background: rgba(15, 33, 53, 0.5);
+  backdrop-filter: blur(15px) saturate(120%);
+  -webkit-backdrop-filter: blur(15px) saturate(120%);
+  box-shadow: 0 8px 32px rgba(212, 175, 55, 0.08), inset 0 0 25px rgba(212, 175, 55, 0.02);
 }
 
 .quoted-text {
@@ -266,8 +273,11 @@ defineEmits(["mark-viewed", "update:input", "analyze"]);
 
 .reco-list {
   border-radius: 12px;
-  padding: 6px;
-  background: #ffffff06;
+  padding: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(212, 175, 55, 0.1);
 }
 
 .reco-item {

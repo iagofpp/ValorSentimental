@@ -204,12 +204,19 @@ async function clearHistory() {
 @import url("https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Space+Grotesk:wght@400;500;700&display=swap");
 
 :root {
-  --vs-bg-1: #0e1a2b;
-  --vs-bg-2: #10253d;
-  --vs-panel: #102033cc;
-  --vs-border: #3a5675;
-  --vs-text: #dbe7f5;
-  --vs-muted: #9fb3c8;
+  /* Variables para glassmorphism + VIP */
+  --vs-bg-1: #05070a;
+  --vs-bg-2: #0a0e27;
+  --vs-bg-3: #1a1f3a;
+  --vs-panel: rgba(30, 41, 82, 0.35);
+  --vs-panel-hover: rgba(30, 41, 82, 0.5);
+  --vs-border: rgba(212, 175, 55, 0.2);
+  --vs-text: #f0f6ff;
+  --vs-muted: #a8b8d0;
+  --vs-gold: #d4af37;
+  --vs-gold-glow: rgba(212, 175, 55, 0.4);
+  --vs-glass-blur: 30px;
+  --vs-glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
 }
 
 html,
@@ -220,21 +227,68 @@ body,
 
 body {
   margin: 0;
-  background:
-    radial-gradient(circle at 10% 20%, #103657 0%, transparent 35%),
-    radial-gradient(circle at 90% 0%, #3b2d58 0%, transparent 30%),
-    linear-gradient(140deg, var(--vs-bg-1), var(--vs-bg-2));
+  background: linear-gradient(135deg, #0a0e27 0%, #1a1f3a 50%, #0d1626 100%);
+  background-attachment: fixed;
   color: var(--vs-text);
+  overflow-x: hidden;
 }
 
 .sentimental-app {
   font-family: "Space Grotesk", "Segoe UI", sans-serif;
   color: var(--vs-text);
+  background: transparent;
 }
 
 .app-container {
-  max-width: 1280px;
+  max-width: 1400px;
   margin: 0 auto;
-  padding: 24px 16px 28px;
+  padding: 32px 20px 40px;
+  position: relative;
+}
+
+/* Efectos de fondo animado */
+@keyframes vipGlowPulse {
+  0%, 100% {
+    box-shadow: 0 0 30px rgba(212, 175, 55, 0.3), inset 0 0 30px rgba(212, 175, 55, 0.05);
+  }
+  50% {
+    box-shadow: 0 0 50px rgba(212, 175, 55, 0.5), inset 0 0 40px rgba(212, 175, 55, 0.1);
+  }
+}
+
+@keyframes liquidFlow {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
+}
+
+/* Decoraciones VIP */
+.app-container::before {
+  content: '';
+  position: fixed;
+  top: -50%;
+  right: -10%;
+  width: 600px;
+  height: 600px;
+  background: radial-gradient(circle, rgba(212, 175, 55, 0.15) 0%, transparent 70%);
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.app-container::after {
+  content: '';
+  position: fixed;
+  bottom: -20%;
+  left: -5%;
+  width: 500px;
+  height: 500px;
+  background: radial-gradient(circle, rgba(102, 126, 234, 0.1) 0%, transparent 70%);
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 0;
 }
 </style>

@@ -69,9 +69,11 @@ const emit = defineEmits(["clear-history"]);
 
 <style scoped>
 .panel-card {
-  border: 1px solid color-mix(in srgb, var(--vs-border), transparent 40%);
+  border: 1.5px solid var(--vs-border);
   background: var(--vs-panel);
-  backdrop-filter: blur(5px);
+  backdrop-filter: blur(20px) saturate(120%);
+  -webkit-backdrop-filter: blur(20px) saturate(120%);
+  box-shadow: 0 8px 32px rgba(212, 175, 55, 0.1), inset 0 0 30px rgba(212, 175, 55, 0.03);
 }
 
 .panel-title {
@@ -88,8 +90,18 @@ const emit = defineEmits(["clear-history"]);
 
 .history-item {
   border-radius: 10px;
-  margin-bottom: 3px;
-  background: #ffffff05;
+  margin-bottom: 6px;
+  background: rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(212, 175, 55, 0.1);
+  transition: all 0.3s ease;
+}
+
+.history-item:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(212, 175, 55, 0.2);
+  box-shadow: 0 4px 12px rgba(212, 175, 55, 0.1);
 }
 
 .history-movie {

@@ -356,7 +356,7 @@ def _score_emocional_ciclos(
         scores[movie_id] = (s + alpha) / (n + alpha + beta)
     return scores
 
-def _score_emo_peli(r: dict) -> float:
+def _score_emo_peli(r: dict, emotional_scores: dict[str, float]) -> float:
     mid = str(r.get("movieId", "")).strip()
     return float(emotional_scores.get(mid, 0.5))
         
@@ -439,7 +439,7 @@ def recomendar_peliculas(
             base,
             key=lambda r: (
                 _distancia_zona_confort(r, zona_confort, ranking_generos),
-                _score_emo_peli(r),
+                _score_emo_peli(r, emotional_scores),
                 _puntuacion_calidad_global(r, media_global_ratings),
             ),
             reverse=True,
@@ -452,7 +452,7 @@ def recomendar_peliculas(
         # Ordenar por calidad global
         ranked = sorted(
             base,
-            key=lambda r: (_score_emo_peli(r), _puntuacion_calidad_global(r, media_global_ratings)),
+            key=lambda r: (_score_emo_peli(r, emotional_scores), _puntuacion_calidad_global(r, media_global_ratings)),
             reverse=True,
         )
 

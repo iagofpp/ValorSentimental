@@ -85,7 +85,7 @@ def create_app() -> Flask:
         )
 
         # Se añade el evento emocional al historial del usuario para seguimiento futuro.
-        añadir_evento_emocional(user_id = user_id, text = texto, emotion = dominant_es, momento_analisis = momento_analisis)
+        añadir_evento_emocional(user_id = user_id, text = texto, emotion = dominant_es, analyzed_at = momento_analisis)
 
         # Si existe evento anterior, se busca pelicula puente entre ambos estados.
         pelicula_de_transicion = None
@@ -98,11 +98,11 @@ def create_app() -> Flask:
 
         # Se genera el texto del chatbot explicando 
         chatbot_text, chatbot_source = generar_texto_chatbot(
-            dominant_emotion=dominant_es,
-            recommendation_mode = recommendation_mode,
-            recommendations = recomendaciones,
+            emocion_dominante = dominant_es,
+            modo_recomendacion = recommendation_mode,
+            recomendaciones = recomendaciones,
             emocion_previa = emocion_previa,
-            pelicula_de_transicion = pelicula_de_transicion,
+            pelicula_transicion = pelicula_de_transicion,
         )
 
         # Se devuelve toda la informacion relevante al frontend en un JSON para mostrar al usuario.
@@ -132,7 +132,7 @@ def create_app() -> Flask:
         # Se obtienen del payload los campos necesarios
         user_id = str(payload.get("user_id", "")).strip() 
         texto_posterior = str(payload.get("texto_post", "")).strip()
-        id_pelicula = str(payload.get("id_pelicula", "")).strip()
+        id_pelicula = str(payload.get("id_pelicula") or payload.get("movie_id") or "").strip()
         titulo_pelicula = str(payload.get("title", "")).strip()
 
         # Se valida que el ciclo de recomendacion exista
@@ -155,17 +155,17 @@ def create_app() -> Flask:
         result_post, emocion_posterior, valencia_posterior = analizar_texto(modelo, texto_posterior)
 
         # Se registra la emocion posterior al visionado en el historial
-        añadir_evento_emocional(user_id = user_id, text = texto_posterior, emotion = emocion_posterior, momento_analisis = momento_analisis)
+        añadir_evento_emocional(user_id = user_id, text = texto_posterior, emotion = emocion_posterior, analyzed_at = momento_analisis)
         # Se modifica el ciclo de recomendacion anterior con la informacion posterior
         guardar_estado_posterior(
             cycle_id=cycle_id,
             user_id = user_id,
-            texto_posterior = texto_posterior,
-            emocion_posterior = emocion_posterior,
-            valencia_posterior = valencia_posterior,
-            post_momento_analisis = momento_analisis,
-            id_pelicula = id_pelicula,
-            titulo_pelicula = titulo_pelicula,
+            post_text = texto_posterior,
+            post_emotion = emocion_posterior,
+            post_valence = valencia_posterior,
+            post_analyzed_at = momento_analisis,
+            movie_id = id_pelicula,
+            movie_title = titulo_pelicula,
         )
 
         return jsonify(
@@ -175,8 +175,8 @@ def create_app() -> Flask:
                 "title": titulo_pelicula,
                 "pre_emotion": cycle.get("pre_emotion"),
                 "pre_valence": cycle.get("pre_valence"),
-                "emocion_posterior": emocion_posterior,
-                "valencia_posterior": valencia_posterior,
+                "post_emotion": emocion_posterior,
+                "post_valence": valencia_posterior,
                 "cambio_emocional": cycle.get("pre_emotion") != emocion_posterior,
                 "cambio_valencia": cycle.get("pre_valence") != valencia_posterior,
                 "emociones_post": result_post,
@@ -191,7 +191,7 @@ def create_app() -> Flask:
         # Guarda una pelicula vista junto a su valoracion del usuario.
         payload = request.json or {}
         user_id = str(payload.get("user_id", "")).strip()
-        id_pelicula = str(payload.get("id_pelicula", "")).strip()
+        id_pelicula = str(payload.get("id_pelicula") or payload.get("movie_id") or "").strip()
 
         # Si no existen usuario o pelicula se devuelve un error
         if not user_id or not id_pelicula:
@@ -215,23 +215,24 @@ def create_app() -> Flask:
 
         id_pelicula_anadida = añadir_pelicula_a_historial(
             user_id = user_id,
-            id_pelicula = id_pelicula,
+            movie_id = id_pelicula,
             title = titulo_pelicula,
             emotion = emocion,
             user_rating = rating_usuario,
             session_text = texto,
-            momento_visionado = momento_visionado,
+            viewed_at = momento_visionado,
         )
 
         return jsonify(
             {
                 "id": id_pelicula_anadida,
                 "user_id": user_id,
-                "id_pelicula": id_pelicula,
+                "movie_id": id_pelicula,
                 "title": titulo_pelicula,
                 "emotion": emocion,
                 "user_rating": rating_usuario,
                 "session_text": texto,
+                "viewed_at": momento_visionado,
                 "momento_visionado": momento_visionado,
             }
         ), 201
