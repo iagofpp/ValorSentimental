@@ -39,3 +39,8 @@ e esto axuda a definir a zona de confort como os generos mais vistos que supoña
     - calculo arousal usase uns pesos predeterminados por emocion, calcula a polaridad do texto usando o que nos devolve a ia e se normaliza
     - ese arousal pasase a un percentil, permitindo saber se a polaridad detectada é habitual no usuario ou non
     - ahora a maior arousal maior se busca sair da zona de confort se a emocion e positiva (definese unha funcion de forma que o arousal fai que pondere ms) e ao reves se e negativa
+
+-v3, pasamos de ver a lista de confort como un array de generos, ahora para cada pelicula hai un indice de confort entre 0 e 1.
+    - con percentil desde cero, aseguramos q nn se sempre se esta estresado nn se teña en conta
+    - se e positiva ou negativa, en funcion do arousal buscase un target de indice de confort a buscar nas peliculas
+    - calculase o score como a distancia entre o target e o indice de confort da pelicula

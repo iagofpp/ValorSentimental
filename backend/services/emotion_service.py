@@ -31,6 +31,16 @@ AROUSAL_BY_EMOTION_ES = {
     "tristeza": 0.3,
 }
 
+VALENCE_BY_MODEL_LABEL = {
+    "joy": 1.0,
+    "surprise": 1.0,
+    "others": 0.5,
+    "sadness": 0.0,
+    "anger": 0.0,
+    "fear": 0.0,
+    "disgust": 0.0,
+}
+
 def mapeo_emocion_valencia(emocion: str) -> str:
     """
     Funcion que mapea una emocion puntual a su valencia (positivo, negativo o neutro) segun las listas de emociones positivas y negativas.
@@ -125,5 +135,29 @@ def calculo_arousal(resultado: list[dict], historical_data: list | None = None) 
     # Dividimos por la suma de scores para obtener el promedio ponderado.
     arousal_final = arousal_total / suma_scores
     return round(max(0.0, min(1.0, arousal_final)), 4)
+
+
+def calcular_valencia_continua(resultado: list[dict]) -> float:
+    """
+    Calcula valencia continua en [0,1] usando toda la distribucion de emociones.
+    0: totalmente negativa, 0.5: neutra, 1: totalmente positiva.
+    """
+    if not resultado:
+        return 0.5
+
+    suma_ponderada = 0.0
+    suma_scores = 0.0
+    for item in resultado:
+        label = str(item.get("label", "others") or "others").strip().lower()
+        score = float(item.get("score", 0.0) or 0.0)
+        peso_valencia = VALENCE_BY_MODEL_LABEL.get(label, 0.5)
+        suma_ponderada += score * peso_valencia
+        suma_scores += score
+
+    if suma_scores <= 0:
+        return 0.5
+
+    valencia = suma_ponderada / suma_scores
+    return round(max(0.0, min(1.0, valencia)), 4)
 
 

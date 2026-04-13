@@ -25,6 +25,7 @@ from repositories.history_repository import (
 from services.chatbot_service import generar_texto_chatbot
 from services.emotion_service import (
     analizar_texto,
+    calcular_valencia_continua,
     calculo_arousal,
     crear_clasificador_emociones,
     estimar_arousal_emocion_es,
@@ -72,6 +73,7 @@ def create_app() -> Flask:
         # Se analiza el texto y se recomiendan peliculas en base a la emocion dominante detectada.
         resultado, dominant_es, dominant_valence = analizar_texto(modelo, texto)
         arousal_actual = calculo_arousal(resultado)
+        valencia_continua = calcular_valencia_continua(resultado)
 
         historial_eventos = obtener_historial_emocional(user_id=user_id, limit=200)
         historico_arousal = [
@@ -91,6 +93,7 @@ def create_app() -> Flask:
             estrategia_recomendacion = estrategia,
             arousal_actual = arousal_actual,
             historico_arousal = historico_arousal,
+            valencia_actual = valencia_continua,
         )
         # Se indica un modo de recomendacion
         recommendation_mode = "diferente" if dominant_es in POSITIVE_EMOTIONS else "similar"
@@ -131,6 +134,7 @@ def create_app() -> Flask:
                 "emociones": resultado,
                 "emocion_dominante": dominant_es,
                 "valencia_dominante": dominant_valence,
+                "valencia_continua": valencia_continua,
                 "arousal_actual": arousal_actual,
                 "historico_arousal_size": len(historico_arousal),
                 "emocion_anterior": emocion_previa.get("emotion") if emocion_previa else None,
