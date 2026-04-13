@@ -307,6 +307,34 @@ def obtener_ultima_emocion(user_id: str) -> dict | None:
     return dict(fila) if fila else None
 
 
+def obtener_historial_emocional(user_id: str, limit: int = 200) -> list[dict]:
+    """
+    Devuelve eventos emocionales recientes de un usuario.
+
+    Args:
+        - user_id: ID de usuario.
+        - limit: Numero maximo de eventos a devolver.
+    Returns:
+        - Lista de eventos con claves emotion y analyzed_at, ordenados por fecha descendente.
+    """
+    if not user_id:
+        return []
+
+    with obtener_conexion_bd() as conn:
+        filas = conn.execute(
+            """
+            SELECT emotion, analyzed_at
+            FROM eventos_emociones
+            WHERE user_id = ?
+            ORDER BY analyzed_at DESC
+            LIMIT ?
+            """,
+            (user_id, limit),
+        ).fetchall()
+
+    return [dict(fila) for fila in filas]
+
+
 def obtener_pelicula_vista_entre(user_id: str, start_iso: str, end_iso: str) -> dict | None:
     """
     Funcion que obtiene la pelicula vista por el usuario entre dos momentos determinados

@@ -129,6 +129,7 @@ def main() -> int:
         limit=args.limit,
         movies_df=movies_df,
         media_global_ratings=media_global,
+        estrategia_recomendacion="v1",
     )
     recs_pos = recomendar_peliculas(
         emotion_es="alegria",
@@ -136,6 +137,7 @@ def main() -> int:
         limit=args.limit,
         movies_df=movies_df,
         media_global_ratings=media_global,
+        estrategia_recomendacion="v1",
     )
     recs_neg = recomendar_peliculas(
         emotion_es="tristeza",
@@ -143,6 +145,7 @@ def main() -> int:
         limit=args.limit,
         movies_df=movies_df,
         media_global_ratings=media_global,
+        estrategia_recomendacion="v1",
     )
 
     empty_ok = len(recs_empty) == args.limit

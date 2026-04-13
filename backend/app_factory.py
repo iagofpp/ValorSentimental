@@ -17,12 +17,18 @@ from repositories.history_repository import (
     obtener_ciclo_recomendacion,
     guardar_estado_posterior,
     obtener_ultima_emocion,
+    obtener_historial_emocional,
     obtener_pelicula_vista_entre,
     añadir_pelicula_a_historial,
     obtener_relacion_pelicula_emocion,
 )
 from services.chatbot_service import generar_texto_chatbot
-from services.emotion_service import analizar_texto, crear_clasificador_emociones
+from services.emotion_service import (
+    analizar_texto,
+    calculo_arousal,
+    crear_clasificador_emociones,
+    estimar_arousal_emocion_es,
+)
 from services.recommender_service import cargar_dataset_movies, recomendar_peliculas
 
 
@@ -65,12 +71,26 @@ def create_app() -> Flask:
 
         # Se analiza el texto y se recomiendan peliculas en base a la emocion dominante detectada.
         resultado, dominant_es, dominant_valence = analizar_texto(modelo, texto)
+        arousal_actual = calculo_arousal(resultado)
+
+        historial_eventos = obtener_historial_emocional(user_id=user_id, limit=200)
+        historico_arousal = [
+            estimar_arousal_emocion_es(str(evento.get("emotion", "")).strip())
+            for evento in historial_eventos
+            if evento.get("emotion")
+        ]
+
+        estrategia = str(request.json.get("estrategia") or "v1").strip().lower()
+
         recomendaciones = recomendar_peliculas(
             emotion_es = dominant_es,
             user_id = user_id,
             limit = 5, # Se deben recomendar entre 3 y 5 para no abrumar al usuario
             movies_df = movies_df,
             media_global_ratings = media_rating_global,
+            estrategia_recomendacion = estrategia,
+            arousal_actual = arousal_actual,
+            historico_arousal = historico_arousal,
         )
         # Se indica un modo de recomendacion
         recommendation_mode = "diferente" if dominant_es in POSITIVE_EMOTIONS else "similar"
@@ -111,6 +131,8 @@ def create_app() -> Flask:
                 "emociones": resultado,
                 "emocion_dominante": dominant_es,
                 "valencia_dominante": dominant_valence,
+                "arousal_actual": arousal_actual,
+                "historico_arousal_size": len(historico_arousal),
                 "emocion_anterior": emocion_previa.get("emotion") if emocion_previa else None,
                 "modo_recomendacion": recommendation_mode,
                 "ciclo_recomendacion_id": cycle_id,

@@ -365,6 +365,21 @@ def _score_emocional_ciclos(
 def _score_emo_peli(r: dict, emotional_scores: dict[str, float]) -> float:
     mid = str(r.get("movieId", "")).strip()
     return float(emotional_scores.get(mid, 0.5))
+
+
+def _percentil_arousal(arousal_actual: float, historico_arousal: list[float] | None) -> float:
+    """
+    Calcula el percentil del arousal actual frente al historico del usuario.
+    """
+    if historico_arousal is None:
+        historico_arousal = []
+
+    valores = [float(v) for v in historico_arousal if v is not None]
+    if not valores:
+        return 0.5
+
+    menores_o_iguales = sum(1 for v in valores if v <= arousal_actual)
+    return menores_o_iguales / len(valores)
         
 def recomendar_peliculas(
     emotion_es: str,
@@ -372,7 +387,9 @@ def recomendar_peliculas(
     limit: int,
     movies_df: list[dict],
     media_global_ratings: float,
-    estrategia_recomendacion: str, 
+    estrategia_recomendacion: str,
+    arousal_actual: float = 0.5,
+    historico_arousal: list[float] | None = None,
 ) -> list[dict]:
     """
     Funcion principal que recomienda peliculas a un usuario dado su estado emocional y su historial de visualizacion.
@@ -400,7 +417,7 @@ def recomendar_peliculas(
     tiene_historial = len(peliculas_vistas) > 0 # Indicador de si el usuario tiene historial de visualizacion
 
     gen_orden = sorted(probabilidades_generos.items(), key=lambda x: x[1], reverse=True)
-    ranking_generos = {g:i for i, g in enumerate(gen_orden)}
+    ranking_generos = {g:i for i, (g,_) in enumerate(gen_orden)}
 
     acumulado = 0
     zona_confort = set()
@@ -470,35 +487,60 @@ def recomendar_peliculas(
 
         case "v2":
             """
-            Se ordena por distancia a la zona de confort y percentil de intensidad
+            Estrategia de Intensidad Adaptativa:
+            - Positiva: A mayor arousal, más riesgo (fuera de zona de confort).
+            - Negativa: A mayor arousal, más refugio (dentro de zona de confort).
             """
             is_positive = emotion_es in POSITIVE_EMOTIONS
 
+            p_arousal = _percentil_arousal(arousal_actual, historico_arousal)
+
             if is_positive:
+                # Intentamos buscar fuera de la zona de confort
                 outside = [r for r in peliculas_candidatas if not (_obtener_generos_pelicula(r) & zona_confort)]
                 base = outside if outside else peliculas_candidatas
             
-                ranked = sorted(
-                    base,
-                    key=lambda r: (
-                        _distancia_zona_confort(r, zona_confort, ranking_generos),
-                        _score_emo_peli(r, emotional_scores),
-                        _puntuacion_calidad_global(r, media_global_ratings),
-                    ),
-                    reverse=True,
-                )
+                def score_positivo(r):
+                    distancia = _distancia_zona_confort(r, zona_confort, ranking_generos)
+                    emo_score = _score_emo_peli(r, emotional_scores)
+                    calidad = _puntuacion_calidad_global(r, media_global_ratings)
+
+                    return distancia + p_arousal + emo_score + calidad
+
+                ranked = sorted(base, key=score_positivo, reverse=True)
+
             else:
+                # Intentamos buscar dentro de la zona de confort (refugio)
                 inside = [r for r in peliculas_candidatas if _obtener_generos_pelicula(r) & zona_confort]
                 base = inside if inside else peliculas_candidatas
             
-                ranked = sorted(
-                    base,
-                    key=lambda r: (_score_emo_peli(r, emotional_scores), _puntuacion_calidad_global(r, media_global_ratings)),
-                    reverse=True,
-                )
+                def score_negativo(r):
+                    # Invertimos la distancia para que "cercanía" sea un valor alto
+                    cercania = 1 - _distancia_zona_confort(r, zona_confort, ranking_generos)
+                    emo_score = _score_emo_peli(r, emotional_scores)
+                    calidad = _puntuacion_calidad_global(r, media_global_ratings)
+
+                    return cercania + (1 - p_arousal) + emo_score + calidad
+
+                ranked = sorted(base, key=score_negativo, reverse=True)
 
             return ranked[:limit]
 
 
         case "v3":
             return "v3"
+
+        case _:
+            # Se ordenan por calidad global
+            ranked = sorted(peliculas_candidatas, key=lambda r: _puntuacion_calidad_global(r, media_global_ratings), reverse=True)
+            # Se toma un pool
+            pool_size = min(len(ranked), max(limit * 4, limit))
+            candidate_pool = ranked[:pool_size] # El pool se limita a las mejores peliculas segun calidad global
+
+            if len(candidate_pool) <= limit:
+                # Se mezcla el pool para no recomendar siempre las mismas a usuarios sin historial
+                random.shuffle(candidate_pool)
+                return candidate_pool
+            
+            # Se seleccionan aleatoriamente del pool para fomentar diversidad entre usuarios sin historial, evitando recomendar siempre las mismas peliculas.
+            return random.sample(candidate_pool, k=limit)

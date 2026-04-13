@@ -28,3 +28,14 @@ Version 2 ranking ms fino basado en considerar el arosal o la intensidad de laa 
 Completar experimento personal
 
 Utilizar valoracion de recomendacion para sustituir nota global por ella cuando se obtenga
+
+
+FEITO DESDE A ANTERIOR REUNION:
+- en recomendar peliculas o ranking pasa de facerse segun conteo de generos a segun porcentaje sobre o total de peliculas
+e esto axuda a definir a zona de confort como os generos mais vistos que supoñan ms dun 40% de visionado do usuario (antes eran 2 mais vistos)
+- modificado recomendar_peliculas para ter un switch case en funcion d Version
+-v1 pasa a recomendar solo si e positiva ou negativa se esta dentro ou fora de zona d confort (clasificacion binaria)
+-v2, definense en emotion_service duas funcions (unha para calcular o arousal e outra para pasar a percentil)
+    - calculo arousal usase uns pesos predeterminados por emocion, calcula a polaridad do texto usando o que nos devolve a ia e se normaliza
+    - ese arousal pasase a un percentil, permitindo saber se a polaridad detectada é habitual no usuario ou non
+    - ahora a maior arousal maior se busca sair da zona de confort se a emocion e positiva (definese unha funcion de forma que o arousal fai que pondere ms) e ao reves se e negativa
