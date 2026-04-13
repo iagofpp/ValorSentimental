@@ -180,7 +180,13 @@ def _construir_perfil_usuario(
         if conteo_puntuaciones_por_genero.get(genre, 0) > 0
     }
 
-    return peliculas_vistas, contador_generos_vistos, contador_generos_gustados, medias_rating_por_genero
+    probabilidades_generos_vistos = {
+        gen: contador_generos_vistos[gen] / sum(contador_generos_vistos.values())
+        for gen in contador_generos_vistos      
+    }
+
+    #return peliculas_vistas, contador_generos_vistos, contador_generos_gustados, medias_rating_por_genero
+    return peliculas_vistas, probabilidades_generos_vistos, contador_generos_gustados, medias_rating_por_genero
 
 
 def _puntuacion_calidad_global(row: dict, media_global_ratings: float) -> float:
@@ -295,6 +301,7 @@ def _distancia_zona_confort(
 def _esta_zona_confort(row: dict, zona_confort: set[str]) -> bool:
     """
     Funcion que se encarga de comprobar si una pelicula pertenece o no a la zona de confort
+    Se define que esta en zona de comfort si hay ya una pelicula, se usa para el algoritmo binario
 
     Args:
         - row: pelicula a comprobar si esta en el conjunto
@@ -302,12 +309,11 @@ def _esta_zona_confort(row: dict, zona_confort: set[str]) -> bool:
     Returns:
         - Boolean si la pelicula tiene generos dentro de la zona de confort del usuario
     """
-    # Si no existe zona de confort la pelicula no puede estar en ella
+
     if not zona_confort: 
         return False
     else:
         generos = _obtener_generos_pelicula(row)
-        # Se devuelve si existe interseccion de los dos conjuntos
         return bool(generos & zona_confort)
 
 def _mejora_emocional(ciclo: dict) -> bool:
@@ -366,6 +372,7 @@ def recomendar_peliculas(
     limit: int,
     movies_df: list[dict],
     media_global_ratings: float,
+    estrategia_recomendacion: str, 
 ) -> list[dict]:
     """
     Funcion principal que recomienda peliculas a un usuario dado su estado emocional y su historial de visualizacion.
@@ -385,20 +392,23 @@ def recomendar_peliculas(
     # Si no hay user_id se asume que no hay historial y se recomienda en base a la calidad global y la diversidad
     history_rows = obtener_historial_usuario(user_id) if user_id else []
 
-    peliculas_vistas, contador_generos_vistos, contador_generos_gustados, medias_rating_por_genero = _construir_perfil_usuario(
+    peliculas_vistas, probabilidades_generos, contador_generos_gustados, medias_rating_por_genero = _construir_perfil_usuario(
         movies_df,
         history_rows,
     )
-    generos_vistos = set(contador_generos_vistos.keys()) # Conjunto de generos que el usuario ha visto
-    generos_gustados = set(contador_generos_gustados.keys()) # Conjunto de generos que el usuario ha valorado positivamente
+   
     tiene_historial = len(peliculas_vistas) > 0 # Indicador de si el usuario tiene historial de visualizacion
 
-    # Creacion de la zona de comfort (2 generos mas vistos)
-    # Se devuelve los generos ordenados por frecuencia usando most.common() de la clase Counter
-    top_generos = [g for g, _ in contador_generos_vistos.most_common()]
-    zona_confort = set(top_generos[:2]) # La zona de confort son los dos generos mas visitados
-    # Se convierte el ranking a un diccionario donde la clave es el genero y el valor su posicion en el ranking
-    ranking_generos = {g:i for i, g in enumerate(top_generos)}
+    gen_orden = sorted(probabilidades_generos.items(), key=lambda x: x[1], reverse=True)
+    ranking_generos = {g:i for i, g in enumerate(gen_orden)}
+
+    acumulado = 0
+    zona_confort = set()
+    for g, p in gen_orden:
+        zona_confort.add(g)
+        acumulado += p
+        if acumulado >= 0.4:
+            break
 
     peliculas_no_vistas = [row for row in movies_df if str(row.get("movieId", "")).strip() not in peliculas_vistas]
     # Si el usuario tiene historial, se recomienda entre las peliculas no vistas; si no tiene historial, se recomienda entre todas las peliculas.
@@ -409,7 +419,7 @@ def recomendar_peliculas(
 
     if not peliculas_candidatas:
         return []
-
+    
     #  Se prioriza calidad global.
     if not tiene_historial:
         # Se ordenan por calidad global
@@ -425,35 +435,70 @@ def recomendar_peliculas(
         
         # Se seleccionan aleatoriamente del pool para fomentar diversidad entre usuarios sin historial, evitando recomendar siempre las mismas peliculas.
         return random.sample(candidate_pool, k=limit)
-
-    # En caso de SI HABER HISTORIAL se comprobara si la emocion es positiva o negativa
-    is_positive = emotion_es in POSITIVE_EMOTIONS
-
-    if is_positive:
-        # Filtrar fuera del top2
-        outside = [r for r in peliculas_candidatas if not (_obtener_generos_pelicula(r) & zona_confort)]
-        base = outside if outside else peliculas_candidatas
     
-        # Ordenar por (más lejos del top2) y desempatar por calidad
-        ranked = sorted(
-            base,
-            key=lambda r: (
-                _distancia_zona_confort(r, zona_confort, ranking_generos),
-                _score_emo_peli(r, emotional_scores),
-                _puntuacion_calidad_global(r, media_global_ratings),
-            ),
-            reverse=True,
-        )
-    else:
-        # Filtrar dentro del top2
-        inside = [r for r in peliculas_candidatas if _obtener_generos_pelicula(r) & zona_confort]
-        base = inside if inside else peliculas_candidatas
-    
-        # Ordenar por calidad global
-        ranked = sorted(
-            base,
-            key=lambda r: (_score_emo_peli(r, emotional_scores), _puntuacion_calidad_global(r, media_global_ratings)),
-            reverse=True,
-        )
+    match(estrategia_recomendacion):
+        case "v1": 
+            """
+            Clasificador binario (dentro/fuera zona de confort)
+            """
+            is_positive = emotion_es in POSITIVE_EMOTIONS
 
-    return ranked[:limit]
+            if is_positive:
+                outside = [r for r in peliculas_candidatas if not (_obtener_generos_pelicula(r) & zona_confort)]
+                base = outside if outside else peliculas_candidatas
+            
+                ranked = sorted(
+                    base,
+                    key=lambda r: (
+                        _score_emo_peli(r, emotional_scores),
+                        _puntuacion_calidad_global(r, media_global_ratings),
+                    ),
+                    reverse=True,
+                )
+            else:
+                inside = [r for r in peliculas_candidatas if _obtener_generos_pelicula(r) & zona_confort]
+                base = inside if inside else peliculas_candidatas
+            
+                ranked = sorted(
+                    base,
+                    key=lambda r: (_score_emo_peli(r, emotional_scores), _puntuacion_calidad_global(r, media_global_ratings)),
+                    reverse=True,
+                )
+
+            return ranked[:limit]
+        
+
+        case "v2":
+            """
+            Se ordena por distancia a la zona de confort y percentil de intensidad
+            """
+            is_positive = emotion_es in POSITIVE_EMOTIONS
+
+            if is_positive:
+                outside = [r for r in peliculas_candidatas if not (_obtener_generos_pelicula(r) & zona_confort)]
+                base = outside if outside else peliculas_candidatas
+            
+                ranked = sorted(
+                    base,
+                    key=lambda r: (
+                        _distancia_zona_confort(r, zona_confort, ranking_generos),
+                        _score_emo_peli(r, emotional_scores),
+                        _puntuacion_calidad_global(r, media_global_ratings),
+                    ),
+                    reverse=True,
+                )
+            else:
+                inside = [r for r in peliculas_candidatas if _obtener_generos_pelicula(r) & zona_confort]
+                base = inside if inside else peliculas_candidatas
+            
+                ranked = sorted(
+                    base,
+                    key=lambda r: (_score_emo_peli(r, emotional_scores), _puntuacion_calidad_global(r, media_global_ratings)),
+                    reverse=True,
+                )
+
+            return ranked[:limit]
+
+
+        case "v3":
+            return "v3"

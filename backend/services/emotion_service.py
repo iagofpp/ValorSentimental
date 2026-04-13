@@ -58,3 +58,17 @@ def analizar_texto(modelo, texto: str) -> tuple[list[dict], str, str]:
     dominant_es = EMOTION_MAP.get(dominant_model, "neutral") # Si no se encuentra en el mapeo, se asume neutral.
     dominant_valence = mapeo_emocion_valencia(dominant_es) # Mapea la emocion dominante a su valencia. Si es positivo, negativo o neutro.
     return resultado, dominant_es, dominant_valence
+
+def calculo_arousal(resultado: list[dict], historical_data: list) -> float:
+    """
+    
+    """
+
+    
+
+
+
+
+
+
+
