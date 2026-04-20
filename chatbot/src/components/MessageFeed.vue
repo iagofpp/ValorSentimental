@@ -39,6 +39,19 @@
                 · valencia {{ msg.dominantValence }}
               </v-chip>
 
+              <div class="meta-row mb-3">
+                <v-chip size="small" color="indigo-darken-2" variant="tonal">Estrategia {{ msg.estrategia || estrategia }}</v-chip>
+                <v-chip v-if="msg.valenciaContinuous !== null && msg.valenciaContinuous !== undefined" size="small" color="deep-purple-darken-2" variant="tonal">
+                  V continua {{ Number(msg.valenciaContinuous).toFixed(3) }}
+                </v-chip>
+                <v-chip v-if="msg.arousalActual !== null && msg.arousalActual !== undefined" size="small" color="teal-darken-2" variant="tonal">
+                  Arousal {{ Number(msg.arousalActual).toFixed(3) }}
+                </v-chip>
+                <v-chip v-if="msg.debugRecommendation?.target_confort !== undefined" size="small" color="amber-darken-2" variant="tonal">
+                  Cd {{ Number(msg.debugRecommendation.target_confort).toFixed(3) }}
+                </v-chip>
+              </div>
+
               <v-alert
                 v-if="msg.previousEmotion"
                 class="mb-3"
@@ -138,7 +151,14 @@
       </v-card-text>
     </v-card>
 
-    <MessageComposer :input="input" :loading="loading" @update:input="$emit('update:input', $event)" @analyze="$emit('analyze')" />
+    <MessageComposer
+      :input="input"
+      :loading="loading"
+      :estrategia="estrategia"
+      @update:input="$emit('update:input', $event)"
+      @update:estrategia="$emit('update:estrategia', $event)"
+      @analyze="$emit('analyze')"
+    />
   </v-col>
 </template>
 
@@ -159,6 +179,10 @@ defineProps({
     type: String,
     default: "",
   },
+  estrategia: {
+    type: String,
+    default: "v1",
+  },
   viewedMovieIds: {
     type: Object,
     required: true,
@@ -169,7 +193,7 @@ defineProps({
   },
 });
 
-defineEmits(["mark-viewed", "update:input", "analyze"]);
+defineEmits(["mark-viewed", "update:input", "update:estrategia", "analyze"]);
 </script>
 
 <style scoped>
@@ -240,6 +264,12 @@ defineEmits(["mark-viewed", "update:input", "analyze"]);
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .bar-row {

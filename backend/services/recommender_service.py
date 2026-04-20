@@ -363,6 +363,7 @@ def recomendar_peliculas(
     arousal_actual: float = 0.5,
     historico_arousal: list[float] | None = None,
     valencia_actual: str | float | None = None,
+    debug_context: dict[str, float | str] | None = None,
 ) -> list[dict]:
     """
     Funcion principal que recomienda peliculas a un usuario dado su estado emocional y su historial de visualizacion.
@@ -452,6 +453,7 @@ def recomendar_peliculas(
                     base,
                     key=lambda r: ( 
                         _puntuacion_calidad_global(r, media_global_ratings)),
+
                     reverse=True,
                 )
 
@@ -473,6 +475,7 @@ def recomendar_peliculas(
                 base = outside if outside else peliculas_candidatas
             
                 def score_positivo(r):
+
                     grado_confort = _grado_confort_binario(r, zona_confort)
                     calidad = _puntuacion_calidad_global(r, media_global_ratings)
                     
@@ -486,6 +489,7 @@ def recomendar_peliculas(
                 base = inside if inside else peliculas_candidatas
             
                 def score_negativo(r):
+
                     grado_confort = _grado_confort_binario(r, zona_confort)
                     calidad = _puntuacion_calidad_global(r, media_global_ratings)
 
@@ -501,15 +505,21 @@ def recomendar_peliculas(
             a = _percentil_desde_cero(arousal_actual, historico_arousal)
             # V = valencia numerica: negativo=0, neutro=0.5, positivo=1.
             # Si llega continua, se usa directamente; si llega categorica, se normaliza.
-            if isinstance(valencia_actual, (int, float)):
-                v = _valencia_a_factor(valencia_actual)
-            else:
-                valencia_normalizada = _normalizar_valencia_actual(valencia_actual, emotion_es)
-                v = _valencia_a_factor(valencia_normalizada)
+            v = _valencia_a_factor(valencia_actual)
 
             # Formula propuesta: Cd = 0.5 + A * (0.5 - V)
-            target_confort = 0.5 + a * (0.5 - v)
+            # Para valencia neutra, se mantiene cerca del centro para evitar saltos bruscos.
+            if 0.45 <= v <= 0.55:
+                target_confort = 0.5 + (0.5 - a) * 0.05
+            else:
+                target_confort = 0.5 + a * (0.5 - v)
             target_confort = max(0.0, min(1.0, target_confort))
+
+            if debug_context is not None:
+                debug_context["arousal_percentil"] = round(a, 4)
+                debug_context["valencia_factor"] = round(v, 4)
+                debug_context["target_confort"] = round(target_confort, 4)
+                debug_context["valencia_normalizada"] = _normalizar_valencia_actual(valencia_actual, emotion_es) if not isinstance(valencia_actual, (int, float)) else ("positivo" if v > 0.5 else "negativo" if v < 0.5 else "neutro")
 
             zona_confort_ponderada: dict[str, float] = probabilidades_generos
 
@@ -527,6 +537,7 @@ def recomendar_peliculas(
                 # Score Final: Penalizamos la distancia al target y sumamos calidad/emoción
                 # Usamos 1 - distancia para que "menor distancia" sume más
                 return (1 - distancia_al_target)* calidad
+
 
             ranked = sorted(peliculas_candidatas, key=ranking_v3, reverse=True)
             return ranked[:limit]

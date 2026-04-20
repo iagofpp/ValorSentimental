@@ -15,11 +15,13 @@
             :messages="messages"
             :loading="loading"
             :input="input"
+            :estrategia="estrategia"
             :viewed-movie-ids="viewedMovieIds"
             :followup-by-cycle="followupByCycle"
             @update:input="input = $event"
             @analyze="analyze"
             @mark-viewed="markAsViewed"
+            @update:estrategia="estrategia = $event"
           />
         </v-row>
       </v-container>
@@ -33,11 +35,13 @@ import AppHero from "./components/AppHero.vue";
 import MessageFeed from "./components/MessageFeed.vue";
 import SidePanel from "./components/SidePanel.vue";
 
+
 const messages = ref([]);
 const input = ref("");
 const loading = ref(false);
 const userId = ref("");
 const history = ref([]);
+const estrategia = ref(localStorage.getItem("vs_estrategia") || "v1");
 const followupByCycle = ref({});
 const clearHistoryLoading = ref(false);
 
@@ -58,6 +62,10 @@ onMounted(() => {
 
   localStorage.setItem("vs_user_id", generated);
   userId.value = generated;
+});
+
+watch(estrategia, (value) => {
+  localStorage.setItem("vs_estrategia", value);
 });
 
 watch(userId, async (id) => {
@@ -82,7 +90,7 @@ async function analyze() {
     const res = await fetch("http://localhost:5000/analizar", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ texto: text, user_id: userId.value }),
+      body: JSON.stringify({ texto: text, user_id: userId.value, estrategia: estrategia.value }),
     });
     const data = await res.json();
 
@@ -93,6 +101,10 @@ async function analyze() {
       emotions: data.emociones || [],
       dominantEmotion: data.emocion_dominante || "neutral",
       dominantValence: data.valencia_dominante || "neutro",
+      valenciaContinuous: data.valencia_continua ?? null,
+      arousalActual: data.arousal_actual ?? null,
+      estrategia: data.estrategia || estrategia.value,
+      debugRecommendation: data.debug_recomendacion || {},
       previousEmotion: data.emocion_anterior || null,
       transitionMovie: data.pelicula_transicion || null,
       recommendationMode: data.modo_recomendacion || "similar",

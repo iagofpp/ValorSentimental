@@ -25,6 +25,18 @@
         >
           Analizar texto
         </v-btn>
+        <v-select
+          :model-value="estrategia"
+          :items="['v1', 'v2', 'v3']"
+          label="Estrategia"
+          variant="outlined"
+          color="amber-darken-1"
+          density="comfortable"
+          hide-details
+          class="estrategia-select"
+          :disabled="loading"
+          @update:model-value="$emit('update:estrategia', $event)"
+        />
       </div>
     </v-card-text>
   </v-card>
@@ -40,9 +52,13 @@ defineProps({
     type: Boolean,
     default: false,
   },
+  estrategia: {
+    type: String,
+    default: "v1",
+  }
 });
 
-defineEmits(["update:input", "analyze"]);
+defineEmits(["update:input", "analyze", "update:estrategia"]);
 </script>
 
 <style scoped>

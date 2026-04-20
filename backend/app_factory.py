@@ -83,6 +83,7 @@ def create_app() -> Flask:
         ]
 
         estrategia = str(request.json.get("estrategia") or "v1").strip().lower()
+        debug_reco = {}
 
         recomendaciones = recomendar_peliculas(
             emotion_es = dominant_es,
@@ -94,6 +95,7 @@ def create_app() -> Flask:
             arousal_actual = arousal_actual,
             historico_arousal = historico_arousal,
             valencia_actual = valencia_continua,
+            debug_context = debug_reco,
         )
         # Se indica un modo de recomendacion
         recommendation_mode = "diferente" if dominant_es in POSITIVE_EMOTIONS else "similar"
@@ -136,6 +138,8 @@ def create_app() -> Flask:
                 "valencia_dominante": dominant_valence,
                 "valencia_continua": valencia_continua,
                 "arousal_actual": arousal_actual,
+                "estrategia": estrategia,
+                "debug_recomendacion": debug_reco,
                 "historico_arousal_size": len(historico_arousal),
                 "emocion_anterior": emocion_previa.get("emotion") if emocion_previa else None,
                 "modo_recomendacion": recommendation_mode,
