@@ -16,8 +16,6 @@ from collections import Counter, defaultdict
 from config import GLOBAL_PRIOR_COUNT, LIKE_THRESHOLD, POSITIVE_EMOTIONS, ROOT_DIR
 from repositories.history_repository import (
     obtener_historial_usuario,
-    obtener_ciclos_usuario,
-    obtener_rating_pelicula_recomendada,
 )
 
 def _cargar_estadisticas_ratings() -> tuple[dict[str, tuple[float, int]], float]:
@@ -212,55 +210,6 @@ def _puntuacion_calidad_global(row: dict, media_global_ratings: float) -> float:
     # Se devuelve la puntuacion normalizada entre 0 y 1, asumiendo que las ratings van de 0 a 5.
     return max(0.0, min(1.0, suavizado / 5.0))
 
-
-def _similitud_con_historial(row: dict, generos_historial: set[str]) -> float:
-    """
-    Funcion que calcula la similitud entre los generos de una pelicula y los generos del historial del usuario.
-    Args:
-        - row: un diccionario que representa una pelicula, con las claves "genres"
-        - generos_historial: un conjunto de generos que el usuario ha visto
-    Returns:
-        - Una puntuacion de similitud entre 0 y 1
-    """
-
-    if not generos_historial:
-        return 0.0 # Si no hay generos vistos no hay similitud
-
-    generos = _obtener_generos_pelicula(row)
-    if not generos:
-        return 0.0 # Si la pelicula no tiene generos no se puede calcular
-
-    # Se devuelve la proporcion de generos de la pelicula que estan en el historial del usuario usando Jaccard
-    return len(generos & generos_historial) / len(generos | generos_historial)
-
-
-def _puntuacion_preferencia_personal(
-    row: dict,
-    medias_rating_por_genero: dict[str, float],
-    generos_referencia: set[str],
-) -> float:
-    """
-    Funcion que calcula la puntuacion de preferencia personal de una pelicula.
-    Args:
-        - row: un diccionario que representa una pelicula, con las claves "genres"
-        - medias_rating_por_genero: un diccionario con las medias de puntuaciones por genero
-        - generos_referencia: un conjunto de generos que el usuario ha visto
-    Returns:
-        - Una puntuacion de preferencia personal entre 0 y 1 para la pelicula
-    """
-
-    generos = _obtener_generos_pelicula(row) 
-    if not generos:
-        return 0.0 # Si la pelicula no tiene generos no se puede calcular
-
-    # Se calcula la media de las medias de los generos de la pelicula que estan en el historial del usuario
-    # Si no hay generos valorados, se devuelve la similitud con el historial 
-    valores_valorados = [medias_rating_por_genero[g] for g in generos if g in medias_rating_por_genero]
-    if valores_valorados:
-        return max(0.0, min(1.0, (sum(valores_valorados) / len(valores_valorados)) / 5.0))
-
-    return _similitud_con_historial(row, generos_referencia)
-
 def _distancia_zona_confort(
     row: dict,
     zona_confort: set[str],
@@ -298,88 +247,6 @@ def _distancia_zona_confort(
     max_posible = max(1, len(ranking_generos) - 1)
     return d / max_posible
 
-def _esta_zona_confort(row: dict, zona_confort: set[str]) -> bool:
-    """
-    Funcion que se encarga de comprobar si una pelicula pertenece o no a la zona de confort
-    Se define que esta en zona de comfort si hay ya una pelicula, se usa para el algoritmo binario
-
-    Args:
-        - row: pelicula a comprobar si esta en el conjunto
-        - zona_confort: top 2 generos mas vistos del usuario
-    Returns:
-        - Boolean si la pelicula tiene generos dentro de la zona de confort del usuario
-    """
-
-    if not zona_confort: 
-        return False
-    else:
-        generos = _obtener_generos_pelicula(row)
-        return bool(generos & zona_confort)
-
-def _mejora_emocional(ciclo: dict) -> bool:
-    """
-    Funcion que se encarga de comprobar si se ha producido una mejora emocional despues de la recomendacionç
-    Se considera mejora si el estado emocional posterior es positivo
-
-    Args: 
-        - ciclo: ciclo de recomendacion del que obtener la emocion posterior a la recomendacion
-    Returns:
-        - Boolean si la emocion posterior es positiva (true) o negativa (false)
-    """
-    emocion_posterior = (ciclo.get("post_emotion") or "").strip()
-    return emocion_posterior in POSITIVE_EMOTIONS
-
-def _score_emocional_ciclos(
-    ciclos: list[dict],
-    user_id: str,
-    emocion_actual: str,
-) -> dict[str, float]:
-    """
-    """
-    ciclos_ctx = [c for c in ciclos if (c.get("pre_emotion") or "").strip() == (emocion_actual or "").strip()]
-    if not ciclos_ctx:
-        return {}
-
-    total_peli = defaultdict(int)
-    acierto_peli = defaultdict(int)
-
-    for c in ciclos_ctx:
-        movie_id = str(c.get("selected_movie_id") or "").strip()
-        # Si hay un ciclo de recomendacion sin pelicula asociada todavia se pasa
-        if not movie_id: 
-            continue
-
-        rating = obtener_rating_pelicula_recomendada(user_id, movie_id, c.get("created_at") or "")
-        total_peli[movie_id] += 1
-        if _mejora_emocional(c):
-            acierto_peli[movie_id] += 1
-
-    # Suavizado para no inflar con pocos casos 
-    alpha, beta = 1, 1
-    scores = {}
-    for movie_id, n in total_peli.items():
-        s = acierto_peli.get(movie_id, 0)
-        scores[movie_id] = (s + alpha) / (n + alpha + beta)
-    return scores
-
-def _score_emo_peli(r: dict, emotional_scores: dict[str, float]) -> float:
-    mid = str(r.get("movieId", "")).strip()
-    return float(emotional_scores.get(mid, 0.5))
-
-
-def _percentil_arousal(arousal_actual: float, historico_arousal: list[float] | None) -> float:
-    """
-    Calcula el percentil del arousal actual frente al historico del usuario.
-    """
-    if historico_arousal is None:
-        historico_arousal = []
-
-    valores = [float(v) for v in historico_arousal if v is not None]
-    if not valores:
-        return 0.5
-
-    menores_o_iguales = sum(1 for v in valores if v <= arousal_actual)
-    return menores_o_iguales / len(valores)
 
 def _percentil_desde_cero(arousal_actual: float, historico_arousal: list[float] | None) -> float:
     """
@@ -466,6 +333,25 @@ def _calcular_pertenencia_zona_confort(peli: dict, zona_confort_ponderada: dict[
         return 0.0
 
     return sum(pesos) / len(pesos)
+
+def _grado_confort_binario(peli: dict, zona_confort: set[str]) -> float:
+    """
+    Convierte un vector de generos a un vector de 1 y 0 donde 1 implica que ese genero esta dentro de la zona de confort
+    Con el nuevo vector devuelve el n total de 1 sobre la longitud total del array
+    Se usa para la v2
+    Args:
+        - peli: pelicula a evaluar
+        - zona_confort: set de generos que representan la zona de confort del usuario
+    Returns:
+        - Un valor entre 0 y 1 que representa el grado de confort de la pelicula
+    """
+
+    generos = list(_obtener_generos_pelicula(peli))
+    if not generos or not zona_confort:
+        return 0.0
+
+    vector_binario = [1 if genero in zona_confort else 0 for genero in generos]
+    return sum(vector_binario) / len(vector_binario)
         
 def recomendar_peliculas(
     emotion_es: str,
@@ -518,9 +404,6 @@ def recomendar_peliculas(
     # Si el usuario tiene historial, se recomienda entre las peliculas no vistas; si no tiene historial, se recomienda entre todas las peliculas.
     peliculas_candidatas = peliculas_no_vistas if peliculas_no_vistas else movies_df
 
-    ciclos = obtener_ciclos_usuario(user_id, limit=500)
-    emotional_scores = _score_emocional_ciclos(ciclos, user_id, emotion_es)
-
     if not peliculas_candidatas:
         return []
     
@@ -544,6 +427,9 @@ def recomendar_peliculas(
         case "v1": 
             """
             Clasificador binario (dentro/fuera zona de confort)
+            Ambas variables son binarias
+            Emocion: positiva/negativa
+            Zona de confort: dentro/fuera
             """
             is_positive = emotion_es in POSITIVE_EMOTIONS
 
@@ -554,7 +440,6 @@ def recomendar_peliculas(
                 ranked = sorted(
                     base,
                     key=lambda r: (
-                        _score_emo_peli(r, emotional_scores),
                         _puntuacion_calidad_global(r, media_global_ratings),
                     ),
                     reverse=True,
@@ -565,7 +450,8 @@ def recomendar_peliculas(
             
                 ranked = sorted(
                     base,
-                    key=lambda r: (_score_emo_peli(r, emotional_scores), _puntuacion_calidad_global(r, media_global_ratings)),
+                    key=lambda r: ( 
+                        _puntuacion_calidad_global(r, media_global_ratings)),
                     reverse=True,
                 )
 
@@ -574,13 +460,12 @@ def recomendar_peliculas(
 
         case "v2":
             """
-            Estrategia de Intensidad Adaptativa:
-            - Positiva: A mayor arousal, más riesgo (fuera de zona de confort).
-            - Negativa: A mayor arousal, más refugio (dentro de zona de confort).
+            Estrategia de Intensidad Adaptativa
+            Ahora una variable es continua
+            Emocion: positiva/negativa
+            Zona de confort: vector de generos
             """
             is_positive = emotion_es in POSITIVE_EMOTIONS
-
-            p_arousal = _percentil_arousal(arousal_actual, historico_arousal)
 
             if is_positive:
                 # Intentamos buscar fuera de la zona de confort
@@ -588,11 +473,10 @@ def recomendar_peliculas(
                 base = outside if outside else peliculas_candidatas
             
                 def score_positivo(r):
-                    distancia = _distancia_zona_confort(r, zona_confort, ranking_generos)
-                    emo_score = _score_emo_peli(r, emotional_scores)
+                    grado_confort = _grado_confort_binario(r, zona_confort)
                     calidad = _puntuacion_calidad_global(r, media_global_ratings)
-
-                    return distancia + p_arousal + emo_score + calidad
+                    
+                    return (1.0 - grado_confort) * calidad
 
                 ranked = sorted(base, key=score_positivo, reverse=True)
 
@@ -602,12 +486,10 @@ def recomendar_peliculas(
                 base = inside if inside else peliculas_candidatas
             
                 def score_negativo(r):
-                    # Invertimos la distancia para que "cercanía" sea un valor alto
-                    cercania = 1 - _distancia_zona_confort(r, zona_confort, ranking_generos)
-                    emo_score = _score_emo_peli(r, emotional_scores)
+                    grado_confort = _grado_confort_binario(r, zona_confort)
                     calidad = _puntuacion_calidad_global(r, media_global_ratings)
 
-                    return cercania + (1 - p_arousal) + emo_score + calidad
+                    return grado_confort * calidad
 
                 ranked = sorted(base, key=score_negativo, reverse=True)
 
@@ -639,14 +521,12 @@ def recomendar_peliculas(
                 # B. Distancia al Target (Diferencia absoluta)
                 # Queremos que esta distancia sea mínima
                 distancia_al_target = abs(confort_real - target_confort)
-                
-                # C. Factores secundarios
-                emo_score = _score_emo_peli(peli, emotional_scores)
+
                 calidad = _puntuacion_calidad_global(peli, media_global_ratings)
 
                 # Score Final: Penalizamos la distancia al target y sumamos calidad/emoción
                 # Usamos 1 - distancia para que "menor distancia" sume más
-                return (1 - distancia_al_target) * 0.5 + (emo_score * 0.3) + (calidad * 0.2)
+                return (1 - distancia_al_target)* calidad
 
             ranked = sorted(peliculas_candidatas, key=ranking_v3, reverse=True)
             return ranked[:limit]
