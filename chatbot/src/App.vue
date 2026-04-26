@@ -1,306 +1,160 @@
 <template>
   <v-app class="sentimental-app">
-    <v-main>
-      <v-container fluid class="app-container">
-        <AppHero :user-id-label="userIdLabel" />
-
-        <v-row align="start">
-          <SidePanel
-            :history="history"
-            :clear-loading="clearHistoryLoading"
-            @clear-history="clearHistory"
-          />
-
-          <MessageFeed
-            :messages="messages"
-            :loading="loading"
-            :input="input"
-            :estrategia="estrategia"
-            :viewed-movie-ids="viewedMovieIds"
-            :followup-by-cycle="followupByCycle"
-            @update:input="input = $event"
-            @analyze="analyze"
-            @mark-viewed="markAsViewed"
-            @update:estrategia="estrategia = $event"
-          />
-        </v-row>
-      </v-container>
-    </v-main>
+    <router-view />
   </v-app>
 </template>
 
-<script setup>
-import { computed, onMounted, ref, watch } from "vue";
-import AppHero from "./components/AppHero.vue";
-import MessageFeed from "./components/MessageFeed.vue";
-import SidePanel from "./components/SidePanel.vue";
-
-
-const messages = ref([]);
-const input = ref("");
-const loading = ref(false);
-const userId = ref("");
-const history = ref([]);
-const estrategia = ref(localStorage.getItem("vs_estrategia") || "v1");
-const followupByCycle = ref({});
-const clearHistoryLoading = ref(false);
-
-const viewedMovieIds = computed(() => new Set(history.value.map((item) => String(item.movie_id))));
-const userIdLabel = computed(() => (userId.value ? userId.value.slice(0, 8) : "anon"));
-
-onMounted(() => {
-  const existing = localStorage.getItem("vs_user_id");
-  if (existing) {
-    userId.value = existing;
-    return;
-  }
-
-  const generated =
-    typeof crypto !== "undefined" && crypto.randomUUID
-      ? crypto.randomUUID()
-      : `anon_${Date.now()}_${Math.random().toString(16).slice(2)}`;
-
-  localStorage.setItem("vs_user_id", generated);
-  userId.value = generated;
-});
-
-watch(estrategia, (value) => {
-  localStorage.setItem("vs_estrategia", value);
-});
-
-watch(userId, async (id) => {
-  if (!id) return;
-  try {
-    const res = await fetch(`http://localhost:5000/historial?user_id=${encodeURIComponent(id)}&limit=20`);
-    const data = await res.json();
-    history.value = data.items || [];
-  } catch {
-    history.value = [];
-  }
-});
-
-async function analyze() {
-  if (!input.value.trim() || loading.value) return;
-  const text = input.value.trim();
-  messages.value.push({ type: "user", text });
-  input.value = "";
-  loading.value = true;
-
-  try {
-    const res = await fetch("http://localhost:5000/analizar", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ texto: text, user_id: userId.value, estrategia: estrategia.value }),
-    });
-    const data = await res.json();
-
-    messages.value.push({
-      type: "result",
-      text,
-      chatbotText: data.chatbot_texto || "",
-      emotions: data.emociones || [],
-      dominantEmotion: data.emocion_dominante || "neutral",
-      dominantValence: data.valencia_dominante || "neutro",
-      valenciaContinuous: data.valencia_continua ?? null,
-      arousalActual: data.arousal_actual ?? null,
-      estrategia: data.estrategia || estrategia.value,
-      debugRecommendation: data.debug_recomendacion || {},
-      previousEmotion: data.emocion_anterior || null,
-      transitionMovie: data.pelicula_transicion || null,
-      recommendationMode: data.modo_recomendacion || "similar",
-      recommendationCycleId: data.ciclo_recomendacion_id || null,
-      recommendations: data.recomendaciones || [],
-    });
-  } catch {
-    messages.value.push({ type: "error", text: "Error al conectar con el backend." });
-  } finally {
-    loading.value = false;
-  }
-}
-
-function askMovieRating() {
-  const raw = window.prompt("Valora la pelicula recomendada del 1 al 5 (puedes usar decimales)");
-  if (raw === null) return null;
-
-  const value = Number(raw.trim());
-  if (!Number.isFinite(value) || value < 1 || value > 5) {
-    window.alert("La valoracion debe ser un numero entre 1 y 5.");
-    return null;
-  }
-
-  return Math.round(value * 10) / 10;
-}
-
-async function markAsViewed(movie, dominantEmotion, sourceText, recommendationCycleId) {
-  if (!userId.value) return;
-
-  const rating = askMovieRating();
-  if (rating === null) return;
-
-  const payload = {
-    user_id: userId.value,
-    movie_id: String(movie.movieId),
-    title: movie.title || "",
-    emotion: dominantEmotion || "",
-    user_rating: rating,
-    session_text: sourceText || "",
-  };
-
-  try {
-    const res = await fetch("http://localhost:5000/historial/visto", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-
-    if (!res.ok) return;
-    const saved = await res.json();
-    history.value = [saved, ...history.value].slice(0, 20);
-
-    const postText = window.prompt("Despues de ver la recomendacion, como te sientes ahora?");
-    if (!postText || !postText.trim() || !recommendationCycleId) return;
-
-    const followupRes = await fetch("http://localhost:5000/recomendacion/seguimiento", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        user_id: userId.value,
-        ciclo_recomendacion_id: recommendationCycleId,
-        movie_id: String(movie.movieId),
-        title: movie.title || "",
-        texto_post: postText.trim(),
-      }),
-    });
-
-    if (!followupRes.ok) return;
-    const followupData = await followupRes.json();
-    followupByCycle.value = {
-      ...followupByCycle.value,
-      [String(recommendationCycleId)]: followupData,
-    };
-  } catch {
-    // No bloquea la experiencia principal del chat si falla el historial.
-  }
-}
-
-async function clearHistory() {
-  if (!userId.value || clearHistoryLoading.value) return;
-
-  const confirmed = window.confirm("Se borrara tu historial de visionado. Quieres continuar?");
-  if (!confirmed) return;
-
-  clearHistoryLoading.value = true;
-  try {
-    const res = await fetch("http://localhost:5000/historial", {
-      method: "DELETE",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ user_id: userId.value }),
-    });
-
-    if (!res.ok) {
-      window.alert("No se pudo borrar el historial.");
-      return;
-    }
-
-    history.value = [];
-    window.alert("Historial borrado correctamente.");
-  } catch {
-    window.alert("No se pudo conectar con el backend para borrar el historial.");
-  } finally {
-    clearHistoryLoading.value = false;
-  }
-}
-</script>
-
 <style>
-@import url("https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Space+Grotesk:wght@400;500;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Space+Grotesk:wght@300;400;500;700&display=swap");
 
-:root {
-  /* Variables para glassmorphism + VIP */
-  --vs-bg-1: #05070a;
-  --vs-bg-2: #0a0e27;
-  --vs-bg-3: #1a1f3a;
-  --vs-panel: rgba(30, 41, 82, 0.35);
-  --vs-panel-hover: rgba(30, 41, 82, 0.5);
-  --vs-border: rgba(212, 175, 55, 0.2);
-  --vs-text: #f0f6ff;
-  --vs-muted: #a8b8d0;
-  --vs-gold: #d4af37;
-  --vs-gold-glow: rgba(212, 175, 55, 0.4);
-  --vs-glass-blur: 30px;
-  --vs-glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
-}
-
-html,
-body,
-#root {
-  height: 100%;
-}
-
-body {
-  margin: 0;
-  background: linear-gradient(135deg, #0a0e27 0%, #1a1f3a 50%, #0d1626 100%);
-  background-attachment: fixed;
-  color: var(--vs-text);
-  overflow-x: hidden;
-}
+/* ─── Reset ─────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; padding: 0; }
+body { overflow-x: hidden; }
 
 .sentimental-app {
   font-family: "Space Grotesk", "Segoe UI", sans-serif;
+  min-height: 100vh;
+}
+
+/* ─── Light theme (default) ───────────────────────
+   All CSS vars live here. Dark overrides below.    */
+:root,
+.v-theme--vsLight {
+  --vs-bg-gradient:      linear-gradient(135deg, #eef2ff 0%, #f8faff 50%, #f0f4ff 100%);
+  --vs-panel:            rgba(255, 255, 255, 0.82);
+  --vs-panel-hover:      rgba(255, 255, 255, 0.96);
+  --vs-border:           rgba(102, 126, 234, 0.18);
+  --vs-text:             #1e2240;
+  --vs-muted:            #5a6890;
+  --vs-gold:             #b8860b;
+  --vs-gold-glow:        rgba(184, 134, 11, 0.25);
+
+  /* component-level */
+  --vs-result-bg:        rgba(255, 255, 255, 0.92);
+  --vs-result-border:    rgba(102, 126, 234, 0.14);
+  --vs-bot-bg:           rgba(102, 126, 234, 0.07);
+  --vs-bot-border:       rgba(102, 126, 234, 0.15);
+  --vs-movie-bg:         rgba(102, 126, 234, 0.04);
+  --vs-movie-hover:      rgba(102, 126, 234, 0.09);
+  --vs-bar-bg:           rgba(0, 0, 0, 0.06);
+  --vs-scrollbar:        rgba(0, 0, 0, 0.13);
+  --vs-scrollbar-hover:  rgba(0, 0, 0, 0.23);
+  --vs-empty-icon-bg:    rgba(102, 126, 234, 0.08);
+  --vs-empty-icon-border:rgba(102, 126, 234, 0.2);
+  --vs-hero-bg:          linear-gradient(135deg, rgba(240,244,255,0.92) 0%, rgba(255,255,255,0.88) 100%);
+  --vs-hero-shadow:      0 4px 20px rgba(102,126,234,0.1), 0 0 0 1px rgba(102,126,234,0.1);
+  --vs-transition-bg:    rgba(34, 211, 238, 0.06);
+  --vs-transition-border:rgba(34, 211, 238, 0.18);
+  --vs-followup-bg:      rgba(34, 197, 94, 0.06);
+  --vs-followup-border:  rgba(34, 197, 94, 0.18);
+  --vs-dialog-bg:        rgba(245, 247, 255, 0.99);
+  --vs-dialog-border:    rgba(102, 126, 234, 0.2);
+  --vs-section-alt:      rgba(102, 126, 234, 0.04);
+  --vs-card-shadow:      0 2px 16px rgba(102,126,234,0.1);
+  --vs-glass-blur:       20px;
+}
+
+/* ─── Dark theme ──────────────────────────────── */
+.v-theme--vsDark {
+  --vs-bg-gradient:      linear-gradient(135deg, #0a0e27 0%, #1a1f3a 50%, #0d1626 100%);
+  --vs-panel:            rgba(30, 41, 82, 0.38);
+  --vs-panel-hover:      rgba(30, 41, 82, 0.55);
+  --vs-border:           rgba(212, 175, 55, 0.2);
+  --vs-text:             #f0f6ff;
+  --vs-muted:            #a8b8d0;
+  --vs-gold:             #d4af37;
+  --vs-gold-glow:        rgba(212, 175, 55, 0.35);
+
+  --vs-result-bg:        rgba(12, 18, 42, 0.65);
+  --vs-result-border:    rgba(255, 255, 255, 0.07);
+  --vs-bot-bg:           rgba(102, 126, 234, 0.11);
+  --vs-bot-border:       rgba(102, 126, 234, 0.2);
+  --vs-movie-bg:         rgba(255, 255, 255, 0.04);
+  --vs-movie-hover:      rgba(255, 255, 255, 0.08);
+  --vs-bar-bg:           rgba(255, 255, 255, 0.07);
+  --vs-scrollbar:        rgba(255, 255, 255, 0.12);
+  --vs-scrollbar-hover:  rgba(255, 255, 255, 0.22);
+  --vs-empty-icon-bg:    rgba(212, 175, 55, 0.1);
+  --vs-empty-icon-border:rgba(212, 175, 55, 0.2);
+  --vs-hero-bg:          linear-gradient(135deg, rgba(22,28,58,0.55) 0%, rgba(30,41,82,0.4) 100%);
+  --vs-hero-shadow:      0 4px 24px rgba(0,0,0,0.3), 0 0 0 1px rgba(212,175,55,0.08);
+  --vs-transition-bg:    rgba(34, 211, 238, 0.06);
+  --vs-transition-border:rgba(34, 211, 238, 0.12);
+  --vs-followup-bg:      rgba(34, 197, 94, 0.06);
+  --vs-followup-border:  rgba(34, 197, 94, 0.12);
+  --vs-dialog-bg:        rgba(8, 12, 35, 0.98);
+  --vs-dialog-border:    rgba(212, 175, 55, 0.22);
+  --vs-section-alt:      rgba(0, 0, 0, 0.2);
+  --vs-card-shadow:      0 4px 24px rgba(0,0,0,0.25);
+  --vs-glass-blur:       24px;
+}
+
+/* ─── App backgrounds ────────────────────────── */
+.v-theme--vsLight.sentimental-app {
+  background: var(--vs-bg-gradient) fixed !important;
   color: var(--vs-text);
-  background: transparent;
 }
 
-.app-container {
-  max-width: 1400px;
-  margin: 0 auto;
-  padding: 32px 20px 40px;
-  position: relative;
+.v-theme--vsDark.sentimental-app {
+  background: var(--vs-bg-gradient) fixed !important;
+  color: var(--vs-text);
 }
 
-/* Efectos de fondo animado */
-@keyframes vipGlowPulse {
-  0%, 100% {
-    box-shadow: 0 0 30px rgba(212, 175, 55, 0.3), inset 0 0 30px rgba(212, 175, 55, 0.05);
-  }
-  50% {
-    box-shadow: 0 0 50px rgba(212, 175, 55, 0.5), inset 0 0 40px rgba(212, 175, 55, 0.1);
-  }
+/* ─── Shared dialog styles (dialogs teleport to body) ── */
+.dialog-card {
+  background: var(--vs-dialog-bg) !important;
+  border: 1.5px solid var(--vs-dialog-border) !important;
+  backdrop-filter: blur(30px) !important;
 }
 
-@keyframes liquidFlow {
-  0%, 100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-2px);
-  }
+.dialog-title {
+  font-family: "Space Grotesk", sans-serif !important;
+  font-size: 1.05rem !important;
+  font-weight: 700 !important;
+  color: var(--vs-text) !important;
+  display: flex !important;
+  align-items: center !important;
 }
 
-/* Decoraciones VIP */
-.app-container::before {
-  content: '';
-  position: fixed;
-  top: -50%;
-  right: -10%;
-  width: 600px;
-  height: 600px;
-  background: radial-gradient(circle, rgba(212, 175, 55, 0.15) 0%, transparent 70%);
-  border-radius: 50%;
-  pointer-events: none;
-  z-index: 0;
+.dialog-movie-name {
+  font-weight: 600;
+  color: var(--vs-text);
+  font-size: 1rem;
 }
 
-.app-container::after {
-  content: '';
-  position: fixed;
-  bottom: -20%;
-  left: -5%;
-  width: 500px;
-  height: 500px;
-  background: radial-gradient(circle, rgba(102, 126, 234, 0.1) 0%, transparent 70%);
-  border-radius: 50%;
-  pointer-events: none;
-  z-index: 0;
+.dialog-subtitle {
+  color: var(--vs-muted);
+  margin: 0;
+  line-height: 1.55;
+}
+
+.rating-stars-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.rating-label {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--vs-muted);
+  margin-left: 6px;
+}
+
+/* ─── Animations ──────────────────────────────── */
+@keyframes liquidFloat {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50%       { transform: translateY(-5px) rotate(0.5deg); }
+}
+
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(18px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes scaleIn {
+  from { opacity: 0; transform: scale(0.95); }
+  to   { opacity: 1; transform: scale(1); }
 }
 </style>

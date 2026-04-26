@@ -1,61 +1,62 @@
 <template>
-  <v-card class="composer-card mt-4" rounded="xl" elevation="0">
-    <v-card-text>
+  <v-card class="composer-card mt-3" rounded="xl" elevation="0">
+    <v-card-text class="pa-4">
       <v-textarea
         :model-value="input"
-        label="Escribe tu texto"
-        placeholder="Ejemplo: hoy me siento con energia pero algo nervioso"
+        label="¿Cómo te sientes hoy?"
+        placeholder="Ej: hoy me siento ansioso pero con ganas de algo diferente..."
         auto-grow
         rows="2"
         variant="outlined"
-        color="amber-darken-1"
+        color="primary"
         hide-details
         :disabled="loading"
         @update:model-value="$emit('update:input', $event)"
         @keydown.enter.exact.prevent="$emit('analyze')"
       />
-      <div class="composer-actions">
+      <div class="composer-row mt-3">
+        <v-select
+          :model-value="estrategia"
+          :items="strategyItems"
+          item-title="title"
+          item-value="value"
+          label="Estrategia"
+          variant="outlined"
+          color="primary"
+          density="comfortable"
+          hide-details
+          class="strategy-select"
+          :disabled="loading"
+          @update:model-value="$emit('update:estrategia', $event)"
+        />
         <v-btn
-          color="amber-darken-1"
+          color="primary"
           variant="flat"
           :loading="loading"
           :disabled="loading"
           prepend-icon="mdi-brain"
+          rounded="lg"
+          class="analyze-btn"
           @click="$emit('analyze')"
         >
-          Analizar texto
+          Analizar
         </v-btn>
-        <v-select
-          :model-value="estrategia"
-          :items="['v1', 'v2', 'v3']"
-          label="Estrategia"
-          variant="outlined"
-          color="amber-darken-1"
-          density="comfortable"
-          hide-details
-          class="estrategia-select"
-          :disabled="loading"
-          @update:model-value="$emit('update:estrategia', $event)"
-        />
       </div>
     </v-card-text>
   </v-card>
 </template>
 
 <script setup>
+const strategyItems = [
+  { title: "Básica",       value: "v1" },
+  { title: "Avanzada",     value: "v2" },
+  { title: "Experimental", value: "v3" },
+];
+
 defineProps({
-  input: {
-    type: String,
-    default: "",
-  },
-  loading: {
-    type: Boolean,
-    default: false,
-  },
-  estrategia: {
-    type: String,
-    default: "v1",
-  }
+  input:      { type: String,  default: "" },
+  loading:    { type: Boolean, default: false },
+  estrategia: { type: String,  default: "v1" },
 });
 
 defineEmits(["update:input", "analyze", "update:estrategia"]);
@@ -65,48 +66,38 @@ defineEmits(["update:input", "analyze", "update:estrategia"]);
 .composer-card {
   border: 1.5px solid var(--vs-border);
   background: var(--vs-panel);
-  backdrop-filter: blur(20px) saturate(120%);
-  -webkit-backdrop-filter: blur(20px) saturate(120%);
-  box-shadow: 0 8px 32px rgba(212, 175, 55, 0.1), inset 0 0 30px rgba(212, 175, 55, 0.03);
-  transition: all 0.3s ease;
+  backdrop-filter: blur(var(--vs-glass-blur)) saturate(120%);
+  -webkit-backdrop-filter: blur(var(--vs-glass-blur)) saturate(120%);
+  box-shadow: var(--vs-card-shadow);
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
 }
 
 .composer-card:focus-within {
-  box-shadow: 0 8px 32px rgba(212, 175, 55, 0.2), inset 0 0 30px rgba(212, 175, 55, 0.08);
-  border-color: rgba(212, 175, 55, 0.4);
+  border-color: rgba(102, 126, 234, 0.45);
+  box-shadow: 0 4px 20px rgba(102, 126, 234, 0.15);
 }
 
-.composer-actions {
-  margin-top: 14px;
+.composer-row {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
   gap: 10px;
+  justify-content: flex-end;
 }
 
-:deep(.v-textarea) {
-  background: rgba(255, 255, 255, 0.02) !important;
+.strategy-select { max-width: 160px; }
+
+.analyze-btn {
+  font-weight: 600;
+  transition: box-shadow 0.25s ease, transform 0.2s ease;
+}
+
+.analyze-btn:hover:not(:disabled) {
+  box-shadow: 0 6px 18px rgba(102, 126, 234, 0.35);
+  transform: translateY(-1px);
 }
 
 :deep(.v-field__input) {
   color: var(--vs-text) !important;
-  font-weight: 500;
-}
-
-:deep(.v-field__outline__start),
-:deep(.v-field__outline__end) {
-  border-color: rgba(212, 175, 55, 0.2) !important;
-}
-
-:deep(.v-btn) {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important;
-  color: white !important;
-  box-shadow: 0 8px 20px rgba(102, 126, 234, 0.4);
-  font-weight: 600;
-  transition: all 0.3s ease;
-}
-
-:deep(.v-btn):hover:not(:disabled) {
-  box-shadow: 0 12px 30px rgba(102, 126, 234, 0.6);
-  transform: translateY(-2px);
+  font-size: 0.94rem;
 }
 </style>

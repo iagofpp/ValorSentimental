@@ -1,100 +1,81 @@
 <template>
   <v-sheet class="hero pa-5 mb-4" rounded="xl" elevation="0">
-    <div class="hero-top">
-      <div>
-        <p class="kicker">Laboratorio Emocional</p>
-        <h1 class="hero-title">Valor Sentimental</h1>
+    <div class="hero-inner">
+      <div class="hero-brand">
+        <div class="hero-icon" title="Volver al inicio" role="button" @click="router.push('/')">
+          <v-icon size="24" color="amber-darken-1">mdi-movie-open-play-outline</v-icon>
+        </div>
+        <div>
+          <p class="kicker">Recomendador emocional de cine</p>
+          <h1 class="hero-title">Valor Sentimental</h1>
+        </div>
       </div>
-      <v-chip size="small" variant="tonal" color="primary">Usuario {{ userIdLabel }}</v-chip>
+
+      <div class="hero-controls">
+        <v-chip size="small" class="user-chip">
+          <v-icon start size="13">mdi-account-circle-outline</v-icon>
+          {{ userIdLabel }}
+        </v-chip>
+        <v-btn
+          icon
+          size="small"
+          variant="text"
+          :title="isDark ? 'Modo claro' : 'Modo oscuro'"
+          @click="toggleTheme"
+        >
+          <v-icon size="18">{{ isDark ? 'mdi-weather-sunny' : 'mdi-weather-night' }}</v-icon>
+        </v-btn>
+      </div>
     </div>
+
     <p class="hero-subtitle">
-      Analiza texto en espanol, detecta valencia con modelo circunflejo y recomienda peliculas
-      en modo novedad o afinidad.
+      Cuéntame cómo te sientes y te recomendaré la película perfecta para tu estado de ánimo.
     </p>
-    <v-btn variant="tonal" @click="toggleTheme">
-      Cambiar tema
-    </v-btn>
   </v-sheet>
 </template>
 
 <script setup>
-import { useTheme } from 'vuetify'
+import { computed } from "vue";
+import { useRouter } from "vue-router";
+import { useTheme } from "vuetify";
 
-const theme = useTheme()
-
-function toggleTheme() {
-  theme.global.name.value = theme.global.current.value.dark ? 'vsLight' : 'vsDark'
-}
-  
 defineProps({
-  userIdLabel: {
-    type: String,
-    default: "anon",
-  },
+  userIdLabel: { type: String, default: "anon" },
 });
+
+const router = useRouter();
+const theme  = useTheme();
+const isDark = computed(() => theme.global.current.value.dark);
+function toggleTheme() {
+  theme.global.name.value = isDark.value ? "vsLight" : "vsDark";
+}
 </script>
 
 <style scoped>
 .hero {
   position: relative;
   overflow: hidden;
-  border: 2px solid var(--vs-border);
-  background: linear-gradient(135deg, rgba(26, 31, 58, 0.5) 0%, rgba(30, 41, 82, 0.4) 100%);
-  box-shadow: 
-    0 8px 32px rgba(212, 175, 55, 0.15),
-    inset 0 0 50px rgba(212, 175, 55, 0.05),
-    0 0 0 1px rgba(212, 175, 55, 0.1);
-  backdrop-filter: blur(30px) saturate(150%);
-  -webkit-backdrop-filter: blur(30px) saturate(150%);
-  animation: vipGlowPulse 6s ease-in-out infinite;
-}
-
-@keyframes vipGlowPulse {
-  0%, 100% {
-    box-shadow: 
-      0 8px 32px rgba(212, 175, 55, 0.15),
-      inset 0 0 50px rgba(212, 175, 55, 0.05),
-      0 0 0 1px rgba(212, 175, 55, 0.1);
-  }
-  50% {
-    box-shadow: 
-      0 8px 32px rgba(212, 175, 55, 0.3),
-      inset 0 0 50px rgba(212, 175, 55, 0.1),
-      0 0 30px rgba(212, 175, 55, 0.2);
-  }
+  border: 1.5px solid var(--vs-border);
+  background: var(--vs-hero-bg);
+  box-shadow: var(--vs-hero-shadow);
+  backdrop-filter: blur(var(--vs-glass-blur)) saturate(150%);
+  -webkit-backdrop-filter: blur(var(--vs-glass-blur)) saturate(150%);
 }
 
 .hero::before {
   content: '';
   position: absolute;
-  top: -50%;
-  right: -10%;
-  width: 300px;
-  height: 300px;
-  background: radial-gradient(circle, rgba(212, 175, 55, 0.3) 0%, transparent 70%);
+  top: -60%;
+  right: -5%;
+  width: 260px;
+  height: 260px;
+  background: radial-gradient(circle, rgba(102,126,234,0.12) 0%, transparent 70%);
   border-radius: 50%;
   pointer-events: none;
-  animation: liquidFlow 8s ease-in-out infinite;
+  animation: liquidFloat 10s ease-in-out infinite;
 }
 
-.hero::after {
-  content: '';
-  position: absolute;
-  bottom: -30%;
-  left: -5%;
-  width: 250px;
-  height: 250px;
-  background: radial-gradient(circle, rgba(102, 126, 234, 0.2) 0%, transparent 70%);
-  border-radius: 50%;
-  pointer-events: none;
-}
-
-@keyframes liquidFlow {
-  0%, 100% { transform: translate(0, 0); }
-  50% { transform: translate(10px, -10px); }
-}
-
-.hero-top {
+.hero-inner {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -103,68 +84,77 @@ defineProps({
   z-index: 1;
 }
 
+.hero-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.hero-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: rgba(212,175,55,0.1);
+  border: 1px solid rgba(212,175,55,0.25);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.hero-icon:hover {
+  background: rgba(212,175,55,0.18);
+  transform: scale(1.05);
+}
+
+.hero-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
 .kicker {
   margin: 0;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  font-size: 0.75rem;
+  font-size: 0.68rem;
   font-weight: 700;
-  background: linear-gradient(90deg, #d4af37 0%, #f4e4c1 50%, #d4af37 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  color: var(--vs-gold);
+  opacity: 0.9;
 }
 
 .hero-title {
-  margin: 8px 0 0;
+  margin: 4px 0 0;
   font-family: "Fraunces", serif;
-  font-size: clamp(1.8rem, 4vw, 2.4rem);
+  font-size: clamp(1.4rem, 3.5vw, 2rem);
   line-height: 1.2;
-  background: linear-gradient(135deg, #f0f6ff 0%, #d4af37 50%, #f0f6ff 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
   font-weight: 700;
-  text-shadow: 0 0 30px rgba(212, 175, 55, 0.3);
+  color: var(--vs-text);
+  letter-spacing: -0.01em;
 }
 
 .hero-subtitle {
-  margin: 16px 0 16px;
-  max-width: 74ch;
+  margin: 14px 0 0;
+  max-width: 72ch;
   color: var(--vs-muted);
   line-height: 1.6;
+  font-size: 0.92rem;
   position: relative;
   z-index: 1;
 }
 
-:deep(.v-chip) {
-  background: linear-gradient(135deg, rgba(212, 175, 55, 0.2), rgba(212, 175, 55, 0.1)) !important;
-  border: 1px solid var(--vs-gold) !important;
-  color: var(--vs-gold) !important;
-  font-weight: 600;
-  box-shadow: 0 0 15px rgba(212, 175, 55, 0.3);
+.user-chip {
+  background: rgba(102,126,234,0.1) !important;
+  border: 1px solid rgba(102,126,234,0.25) !important;
+  color: #667eea !important;
+  font-size: 0.72rem;
 }
 
-:deep(.v-btn) {
-  background: linear-gradient(135deg, #667eea, #764ba2) !important;
-  color: white !important;
-  box-shadow: 0 8px 20px rgba(102, 126, 234, 0.4);
-  transition: all 0.3s ease;
-}
-
-:deep(.v-btn):hover {
-  box-shadow: 0 12px 30px rgba(102, 126, 234, 0.6);
-  transform: translateY(-2px);
-}
-
-@media (max-width: 960px) {
-  .hero-top {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .hero-title {
-    font-size: clamp(1.5rem, 3vw, 2rem);
-  }
+@media (max-width: 600px) {
+  .hero-inner { flex-wrap: wrap; }
+  .hero-subtitle { font-size: 0.85rem; }
 }
 </style>

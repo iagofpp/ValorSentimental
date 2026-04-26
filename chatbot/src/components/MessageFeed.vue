@@ -1,153 +1,184 @@
 <template>
   <v-col cols="12" md="8">
     <v-card class="chat-card" rounded="xl" elevation="0">
-      <v-card-text class="feed-scroll">
-        <div v-if="messages.length === 0" class="empty-state">
-          <v-icon size="44" color="amber-darken-1">mdi-message-text-outline</v-icon>
-          <p>Escribe un texto para iniciar el analisis emocional.</p>
+      <v-card-text ref="feedEl" class="feed-scroll">
+
+        <!-- Empty state -->
+        <div v-if="messages.length === 0 && !loading" class="empty-state">
+          <div class="empty-icon-wrap">
+            <v-icon size="38" color="primary">mdi-movie-open-star-outline</v-icon>
+          </div>
+          <h3 class="empty-title">Tu mood, tu película</h3>
+          <p class="empty-subtitle">Cuéntame cómo te sientes y encontraré la película perfecta para ti.</p>
+          <div class="example-chips">
+            <v-chip
+              v-for="ex in examples"
+              :key="ex"
+              variant="tonal"
+              color="primary"
+              size="small"
+              class="example-chip"
+              @click="$emit('quick-fill', ex)"
+            >
+              {{ ex }}
+            </v-chip>
+          </div>
         </div>
 
+        <!-- Messages -->
         <template v-for="(msg, i) in messages" :key="i">
+
+          <!-- User bubble -->
           <div v-if="msg.type === 'user'" class="user-row">
-            <v-sheet class="user-bubble" rounded="lg">{{ msg.text }}</v-sheet>
+            <div class="user-bubble">{{ msg.text }}</div>
           </div>
 
-          <v-card
+          <!-- Result card -->
+          <div
             v-else-if="msg.type === 'result'"
             class="result-card mb-4"
-            rounded="lg"
-            elevation="0"
-            :style="{ borderColor: dominantEmotionInfo(msg.emotions).color }"
+            :style="{ '--emotion-color': dominantEmotionInfo(msg.emotions).color }"
           >
-            <v-card-text>
-              <p class="quoted-text">"{{ msg.text }}"</p>
+            <!-- Bot bubble -->
+            <div v-if="msg.chatbotText" class="bot-message">
+              <div class="bot-avatar">
+                <v-icon size="15" color="primary">mdi-robot-outline</v-icon>
+              </div>
+              <div class="bot-bubble">{{ msg.chatbotText }}</div>
+            </div>
 
-              <v-alert
-                v-if="msg.chatbotText"
-                class="mb-3"
-                variant="tonal"
-                color="blue-darken-1"
-                density="comfortable"
-                icon="mdi-robot-outline"
-              >
-                {{ msg.chatbotText }}
-              </v-alert>
-
-              <v-chip class="mb-3" size="small" :color="dominantEmotionInfo(msg.emotions).color" variant="flat">
-                {{ dominantEmotionInfo(msg.emotions).emoji }} {{ dominantEmotionInfo(msg.emotions).label }}
-                · {{ (dominantEmotionInfo(msg.emotions).score * 100).toFixed(1) }}%
-                · valencia {{ msg.dominantValence }}
-              </v-chip>
-
-              <div class="meta-row mb-3">
-                <v-chip size="small" color="indigo-darken-2" variant="tonal">Estrategia {{ msg.estrategia || estrategia }}</v-chip>
-                <v-chip v-if="msg.valenciaContinuous !== null && msg.valenciaContinuous !== undefined" size="small" color="deep-purple-darken-2" variant="tonal">
-                  V continua {{ Number(msg.valenciaContinuous).toFixed(3) }}
-                </v-chip>
-                <v-chip v-if="msg.arousalActual !== null && msg.arousalActual !== undefined" size="small" color="teal-darken-2" variant="tonal">
-                  Arousal {{ Number(msg.arousalActual).toFixed(3) }}
-                </v-chip>
-                <v-chip v-if="msg.debugRecommendation?.target_confort !== undefined" size="small" color="amber-darken-2" variant="tonal">
-                  Cd {{ Number(msg.debugRecommendation.target_confort).toFixed(3) }}
+            <!-- Emotion analysis -->
+            <div class="emotion-section">
+              <div class="emotion-header">
+                <div class="emotion-badge">
+                  <span class="emotion-emoji">{{ dominantEmotionInfo(msg.emotions).emoji }}</span>
+                  <div class="emotion-info">
+                    <div class="emotion-name">{{ dominantEmotionInfo(msg.emotions).label }}</div>
+                    <div class="emotion-score">
+                      {{ (dominantEmotionInfo(msg.emotions).score * 100).toFixed(0) }}% ·
+                      valencia {{ msg.dominantValence }}
+                    </div>
+                  </div>
+                </div>
+                <v-chip size="x-small" variant="tonal" color="primary" class="strategy-chip">
+                  {{ strategyLabel(msg.estrategia) }}
                 </v-chip>
               </div>
 
-              <v-alert
-                v-if="msg.previousEmotion"
-                class="mb-3"
-                color="cyan-darken-2"
-                variant="tonal"
-                density="comfortable"
-                icon="mdi-transit-connection-horizontal"
-              >
-                Transicion detectada: <strong>{{ msg.previousEmotion }}</strong> ->
-                <strong>{{ msg.dominantEmotion }}</strong>
-                {{ msg.transitionMovie?.title ? ` (pelicula asociada: ${msg.transitionMovie.title})` : "" }}
-              </v-alert>
-
               <div class="bars">
-                <div v-for="e in msg.emotions" :key="e.label" class="bar-row">
+                <div
+                  v-for="e in msg.emotions.filter(em => em.score > 0.02)"
+                  :key="e.label"
+                  class="bar-row"
+                >
                   <span class="bar-label">{{ emotionInfo(e.label).emoji }} {{ emotionInfo(e.label).label }}</span>
                   <v-progress-linear
                     :model-value="e.score * 100"
                     :color="emotionInfo(e.label).color"
-                    bg-color="blue-grey-darken-4"
+                    :bg-color="barBgColor"
                     rounded
-                    height="8"
+                    height="7"
                     class="bar-progress"
                   />
                   <span class="bar-pct">{{ (e.score * 100).toFixed(0) }}%</span>
                 </div>
               </div>
+            </div>
 
-              <div class="reco-section">
-                <p class="reco-title">
+            <!-- Transition -->
+            <div v-if="msg.previousEmotion" class="info-row transition-row">
+              <v-icon size="13" color="cyan-darken-1" class="mr-1">mdi-transit-connection-horizontal</v-icon>
+              <span>
+                Transición detectada:
+                <strong>{{ msg.previousEmotion }}</strong> →
+                <strong>{{ msg.dominantEmotion }}</strong>
+                <template v-if="msg.transitionMovie?.title">
+                  · asociada a: {{ msg.transitionMovie.title }}
+                </template>
+              </span>
+            </div>
+
+            <!-- Recommendations -->
+            <div class="reco-section">
+              <div class="reco-header">
+                <v-icon size="14" color="amber-darken-1" class="mr-1">mdi-filmstrip</v-icon>
+                <span class="reco-title">
                   Recomendaciones para <strong>{{ msg.dominantEmotion }}</strong>
-                  ({{ msg.recommendationMode }})
-                </p>
-
-                <v-alert
-                  v-if="msg.recommendations.length === 0"
-                  type="warning"
+                </span>
+                <v-chip
+                  size="x-small"
                   variant="tonal"
-                  density="comfortable"
+                  :color="msg.recommendationMode === 'diferente' ? 'teal-darken-1' : 'indigo'"
+                  class="ml-auto"
                 >
-                  No hay recomendaciones disponibles.
-                </v-alert>
-
-                <v-list v-else density="compact" bg-color="transparent" class="reco-list">
-                  <v-list-item v-for="movie in msg.recommendations.slice(0, 8)" :key="movie.movieId" class="reco-item">
-                    <template #title>
-                      <span class="reco-movie">{{ movie.title }}</span>
-                    </template>
-                    <template #subtitle>
-                      <span class="reco-genres">{{ movie.genres }}</span>
-                    </template>
-                    <template #append>
-                      <v-btn
-                        size="small"
-                        variant="tonal"
-                        color="teal-darken-1"
-                        :disabled="viewedMovieIds.has(String(movie.movieId))"
-                        @click="$emit('mark-viewed', movie, msg.dominantEmotion, msg.text, msg.recommendationCycleId)"
-                      >
-                        {{ viewedMovieIds.has(String(movie.movieId)) ? "Vista" : "Marcar vista" }}
-                      </v-btn>
-                    </template>
-                  </v-list-item>
-                </v-list>
+                  {{ msg.recommendationMode === 'diferente' ? 'Novedad' : 'Afinidad' }}
+                </v-chip>
               </div>
 
-              <v-alert
-                v-if="msg.recommendationCycleId && followupByCycle[String(msg.recommendationCycleId)]"
-                class="mt-3"
-                type="success"
-                variant="tonal"
-                density="comfortable"
-              >
-                Seguimiento circunflejo:
+              <v-alert v-if="msg.recommendations.length === 0" type="warning" variant="tonal" density="comfortable" class="mt-2" rounded="lg">
+                No hay recomendaciones disponibles.
+              </v-alert>
+
+              <div v-else class="movie-list">
+                <div
+                  v-for="movie in msg.recommendations.slice(0, 6)"
+                  :key="movie.movieId"
+                  class="movie-item"
+                >
+                  <div class="movie-info">
+                    <v-icon size="14" color="blue-grey" class="movie-icon">mdi-filmstrip</v-icon>
+                    <div class="movie-text">
+                      <div class="movie-title">{{ movie.title }}</div>
+                      <div class="movie-genres">{{ movie.genres }}</div>
+                    </div>
+                  </div>
+                  <v-btn
+                    size="x-small"
+                    :variant="viewedMovieIds.has(String(movie.movieId)) ? 'tonal' : 'flat'"
+                    :color="viewedMovieIds.has(String(movie.movieId)) ? 'success' : 'amber-darken-1'"
+                    :disabled="viewedMovieIds.has(String(movie.movieId))"
+                    rounded="lg"
+                    class="mark-btn"
+                    @click="$emit('mark-viewed', movie, msg.dominantEmotion, msg.text, msg.recommendationCycleId)"
+                  >
+                    <v-icon v-if="viewedMovieIds.has(String(movie.movieId))" size="12" class="mr-1">mdi-check</v-icon>
+                    {{ viewedMovieIds.has(String(movie.movieId)) ? 'Vista' : 'Marcar vista' }}
+                  </v-btn>
+                </div>
+              </div>
+            </div>
+
+            <!-- Followup -->
+            <div
+              v-if="msg.recommendationCycleId && followupByCycle[String(msg.recommendationCycleId)]"
+              class="info-row followup-row"
+            >
+              <v-icon size="13" color="success" class="mr-1">mdi-check-circle-outline</v-icon>
+              <span>
+                Seguimiento:
                 <strong>{{ followupByCycle[String(msg.recommendationCycleId)].pre_emotion }}</strong>
-                ({{ followupByCycle[String(msg.recommendationCycleId)].pre_valence }}) ->
+                ({{ followupByCycle[String(msg.recommendationCycleId)].pre_valence }})
+                →
                 <strong>{{ followupByCycle[String(msg.recommendationCycleId)].post_emotion }}</strong>
                 ({{ followupByCycle[String(msg.recommendationCycleId)].post_valence }})
-                <br />
-                Cambio emocional:
-                {{ followupByCycle[String(msg.recommendationCycleId)].cambio_emocional ? "si" : "no" }}
-                · Cambio valencia:
-                {{ followupByCycle[String(msg.recommendationCycleId)].cambio_valencia ? "si" : "no" }}
-              </v-alert>
-            </v-card-text>
-          </v-card>
+                ·
+                {{ followupByCycle[String(msg.recommendationCycleId)].cambio_emocional ? '✓ cambio emocional' : 'sin cambio' }}
+              </span>
+            </div>
+          </div>
 
-          <v-alert v-else-if="msg.type === 'error'" type="error" variant="tonal" class="mb-3">
+          <!-- Error -->
+          <v-alert v-else-if="msg.type === 'error'" type="error" variant="tonal" class="mb-3" rounded="lg">
             {{ msg.text }}
           </v-alert>
         </template>
 
+        <!-- Loading -->
         <div v-if="loading" class="loading-row">
-          <v-progress-circular indeterminate size="18" width="2" color="amber-darken-1" />
+          <v-progress-circular indeterminate size="16" width="2" color="primary" />
           <span>Analizando emociones...</span>
         </div>
+
       </v-card-text>
     </v-card>
 
@@ -163,188 +194,343 @@
 </template>
 
 <script setup>
+import { computed, nextTick, ref, watch } from "vue";
+import { useTheme } from "vuetify";
 import { dominantEmotionInfo, emotionInfo } from "../constants/emotions";
 import MessageComposer from "./MessageComposer.vue";
 
-defineProps({
-  messages: {
-    type: Array,
-    default: () => [],
-  },
-  loading: {
-    type: Boolean,
-    default: false,
-  },
-  input: {
-    type: String,
-    default: "",
-  },
-  estrategia: {
-    type: String,
-    default: "v1",
-  },
-  viewedMovieIds: {
-    type: Object,
-    required: true,
-  },
-  followupByCycle: {
-    type: Object,
-    required: true,
-  },
+const props = defineProps({
+  messages:        { type: Array,   default: () => [] },
+  loading:         { type: Boolean, default: false },
+  input:           { type: String,  default: "" },
+  estrategia:      { type: String,  default: "v1" },
+  viewedMovieIds:  { type: Object,  required: true },
+  followupByCycle: { type: Object,  required: true },
 });
 
-defineEmits(["mark-viewed", "update:input", "update:estrategia", "analyze"]);
+defineEmits(["mark-viewed", "update:input", "update:estrategia", "analyze", "quick-fill"]);
+
+const theme   = useTheme();
+const feedEl  = ref(null);
+
+const barBgColor = computed(() =>
+  theme.global.current.value.dark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.06)"
+);
+
+const examples = [
+  "Hoy me siento ansioso y con ganas de desconectar",
+  "Estoy muy feliz y quiero descubrir algo nuevo",
+  "Me siento triste y necesito algo reconfortante",
+];
+
+const strategyMap = { v1: "Básica", v2: "Avanzada", v3: "Experimental" };
+function strategyLabel(key) { return strategyMap[key] || key; }
+
+async function scrollToBottom() {
+  await nextTick();
+  const el = feedEl.value?.$el;
+  if (el) el.scrollTop = el.scrollHeight;
+}
+
+watch(() => props.messages.length, scrollToBottom);
+watch(() => props.loading, val => { if (val) scrollToBottom(); });
 </script>
 
 <style scoped>
+/* ── Card ─────────────────────────────────────── */
 .chat-card {
   border: 1.5px solid var(--vs-border);
   background: var(--vs-panel);
-  backdrop-filter: blur(20px) saturate(120%);
-  -webkit-backdrop-filter: blur(20px) saturate(120%);
-  box-shadow: 0 8px 32px rgba(212, 175, 55, 0.1), inset 0 0 30px rgba(212, 175, 55, 0.03);
+  backdrop-filter: blur(var(--vs-glass-blur)) saturate(120%);
+  -webkit-backdrop-filter: blur(var(--vs-glass-blur)) saturate(120%);
+  box-shadow: var(--vs-card-shadow);
 }
 
 .feed-scroll {
   max-height: 63vh;
   overflow-y: auto;
-  padding-right: 6px;
+  padding: 20px;
+  scroll-behavior: smooth;
 }
 
-.feed-scroll::-webkit-scrollbar {
-  width: 8px;
-}
-
+.feed-scroll::-webkit-scrollbar       { width: 6px; }
+.feed-scroll::-webkit-scrollbar-track { background: transparent; }
 .feed-scroll::-webkit-scrollbar-thumb {
-  background: #5f7da0;
+  background: var(--vs-scrollbar);
   border-radius: 999px;
 }
+.feed-scroll::-webkit-scrollbar-thumb:hover { background: var(--vs-scrollbar-hover); }
 
+/* ── Empty state ─────────────────────────────── */
 .empty-state {
-  min-height: 220px;
-  display: grid;
-  place-items: center;
-  gap: 10px;
-  text-align: center;
-  color: var(--vs-muted);
-}
-
-.user-row {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: 10px;
-}
-
-.user-bubble {
-  max-width: 78%;
-  padding: 12px 16px;
-  background: linear-gradient(135deg, #f59e0b, #f97316);
-  color: #1f1100;
-  font-weight: 600;
-  box-shadow: 0 8px 20px rgba(245, 158, 11, 0.4);
-  border-radius: 18px;
-}
-
-.result-card {
-  border: 1.5px solid;
-  border-left: 4px solid;
-  background: rgba(15, 33, 53, 0.5);
-  backdrop-filter: blur(15px) saturate(120%);
-  -webkit-backdrop-filter: blur(15px) saturate(120%);
-  box-shadow: 0 8px 32px rgba(212, 175, 55, 0.08), inset 0 0 25px rgba(212, 175, 55, 0.02);
-}
-
-.quoted-text {
-  margin: 0 0 12px;
-  font-style: italic;
-  color: #d8e8fb;
-}
-
-.bars {
+  min-height: 260px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  text-align: center;
+  padding: 20px;
 }
 
-.meta-row {
+.empty-icon-wrap {
+  width: 72px;
+  height: 72px;
+  border-radius: 20px;
+  background: var(--vs-empty-icon-bg);
+  border: 1px solid var(--vs-empty-icon-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4px;
+}
+
+.empty-title {
+  margin: 0;
+  font-family: "Fraunces", serif;
+  font-size: 1.3rem;
+  color: var(--vs-text);
+  font-weight: 600;
+}
+
+.empty-subtitle {
+  margin: 0;
+  color: var(--vs-muted);
+  font-size: 0.88rem;
+  max-width: 38ch;
+  line-height: 1.5;
+}
+
+.example-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  justify-content: center;
+  margin-top: 4px;
 }
+
+.example-chip { cursor: pointer; font-size: 0.78rem !important; }
+
+/* ── User bubble ─────────────────────────────── */
+.user-row   { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+
+.user-bubble {
+  max-width: 78%;
+  padding: 11px 16px;
+  background: linear-gradient(135deg, #f59e0b, #f97316);
+  color: #1a0a00;
+  font-weight: 600;
+  font-size: 0.92rem;
+  line-height: 1.5;
+  border-radius: 18px 4px 18px 18px;
+  box-shadow: 0 4px 14px rgba(245,158,11,0.3);
+}
+
+/* ── Result card ─────────────────────────────── */
+.result-card {
+  border: 1px solid var(--vs-result-border);
+  border-left: 3px solid var(--emotion-color, #667eea);
+  background: var(--vs-result-bg);
+  border-radius: 14px;
+  padding: 16px;
+  margin-bottom: 16px;
+  backdrop-filter: blur(12px);
+}
+
+/* ── Bot bubble ──────────────────────────────── */
+.bot-message {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.bot-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--vs-bot-bg);
+  border: 1px solid var(--vs-bot-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.bot-bubble {
+  background: var(--vs-bot-bg);
+  border: 1px solid var(--vs-bot-border);
+  border-radius: 4px 16px 16px 16px;
+  padding: 11px 15px;
+  color: var(--vs-text);
+  line-height: 1.6;
+  font-size: 0.92rem;
+  max-width: 90%;
+}
+
+/* ── Emotion section ─────────────────────────── */
+.emotion-section {
+  margin-bottom: 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--vs-border);
+}
+
+.emotion-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  gap: 8px;
+}
+
+.emotion-badge {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.emotion-emoji  { font-size: 1.8rem; line-height: 1; }
+
+.emotion-name  {
+  font-weight: 700;
+  font-size: 1rem;
+  color: var(--vs-text);
+}
+
+.emotion-score {
+  font-size: 0.78rem;
+  color: var(--vs-muted);
+  margin-top: 1px;
+}
+
+/* ── Bars ────────────────────────────────────── */
+.bars { display: flex; flex-direction: column; gap: 8px; }
 
 .bar-row {
   display: grid;
-  grid-template-columns: 120px 1fr 44px;
+  grid-template-columns: 110px 1fr 38px;
   align-items: center;
   gap: 10px;
 }
 
 .bar-label {
   color: var(--vs-muted);
-  font-size: 0.8rem;
+  font-size: 0.78rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .bar-pct {
   text-align: right;
-  color: #bfd1e6;
-  font-size: 0.78rem;
+  color: var(--vs-muted);
+  font-size: 0.74rem;
+  font-variant-numeric: tabular-nums;
 }
 
-.reco-section {
-  margin-top: 16px;
-  padding-top: 12px;
-  border-top: 1px solid #ffffff1a;
+/* ── Info rows (transition / followup) ────────── */
+.info-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  font-size: 0.78rem;
+  color: var(--vs-muted);
+  padding: 7px 10px;
+  border-radius: 8px;
+  margin-bottom: 12px;
+}
+
+.info-row strong { color: var(--vs-text); }
+
+.transition-row {
+  background: var(--vs-transition-bg);
+  border: 1px solid var(--vs-transition-border);
+}
+
+.followup-row {
+  background: var(--vs-followup-bg);
+  border: 1px solid var(--vs-followup-border);
+  margin-bottom: 0;
+  margin-top: 12px;
+}
+
+/* ── Recommendations ─────────────────────────── */
+.reco-section { margin-top: 4px; }
+
+.reco-header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 10px;
 }
 
 .reco-title {
-  margin: 0 0 8px;
-  color: #ebf4ff;
-}
-
-.reco-list {
-  border-radius: 12px;
-  padding: 8px;
-  background: rgba(255, 255, 255, 0.05);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(212, 175, 55, 0.1);
-}
-
-.reco-item {
-  border-radius: 10px;
-  margin-bottom: 3px;
-  background: #ffffff05;
-}
-
-.reco-movie {
-  color: #f0f6ff;
+  font-size: 0.82rem;
   font-weight: 600;
-}
-
-.reco-genres {
   color: var(--vs-muted);
 }
 
+.reco-title strong { color: var(--vs-text); }
+
+.movie-list { display: flex; flex-direction: column; gap: 5px; }
+
+.movie-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  background: var(--vs-movie-bg);
+  border: 1px solid var(--vs-border);
+  border-radius: 10px;
+  transition: background 0.18s ease;
+}
+
+.movie-item:hover { background: var(--vs-movie-hover); }
+
+.movie-info {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.movie-icon { flex-shrink: 0; margin-top: 2px; }
+
+.movie-text  { min-width: 0; }
+
+.movie-title {
+  font-weight: 600;
+  font-size: 0.88rem;
+  color: var(--vs-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.movie-genres { font-size: 0.74rem; color: var(--vs-muted); margin-top: 1px; }
+
+.mark-btn    { flex-shrink: 0; font-size: 0.72rem !important; }
+
+/* ── Loading ─────────────────────────────────── */
 .loading-row {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-top: 8px;
-  color: #d9e7f5;
+  padding: 8px 4px;
+  color: var(--vs-muted);
+  font-size: 0.86rem;
 }
 
 @media (max-width: 960px) {
-  .feed-scroll {
-    max-height: none;
-  }
+  .feed-scroll { max-height: none; min-height: 320px; }
+  .bar-row     { grid-template-columns: 90px 1fr 36px; }
+}
 
-  .bar-row {
-    grid-template-columns: 1fr;
-    gap: 6px;
-  }
-
-  .bar-pct {
-    text-align: left;
-  }
+@media (max-width: 600px) {
+  .movie-item  { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .mark-btn    { align-self: flex-end; }
+  .bar-row     { grid-template-columns: 80px 1fr 32px; }
 }
 </style>

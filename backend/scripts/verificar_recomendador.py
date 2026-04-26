@@ -16,6 +16,7 @@ if str(BACKEND_DIR) not in sys.path:
 
 from config import HISTORY_DB_PATH
 from db import iniciar_historial_usuario
+from models import ContextoEmocional
 from services.recommender_service import cargar_dataset_movies, recomendar_peliculas
 
 
@@ -123,8 +124,11 @@ def main() -> int:
         watched_ids = _insertar_historial_sintetico(conn, movies_df, g1, g2)
         conn.commit()
 
+    ctx_pos = ContextoEmocional(emocion_es="alegria", arousal_actual=0.5, valencia_actual=None)
+    ctx_neg = ContextoEmocional(emocion_es="tristeza", arousal_actual=0.5, valencia_actual=None)
+
     recs_empty = recomendar_peliculas(
-        emotion_es="alegria",
+        contexto=ctx_pos,
         user_id=EMPTY_USER,
         limit=args.limit,
         movies_df=movies_df,
@@ -132,7 +136,7 @@ def main() -> int:
         estrategia_recomendacion="v1",
     )
     recs_pos = recomendar_peliculas(
-        emotion_es="alegria",
+        contexto=ctx_pos,
         user_id=TEST_USER,
         limit=args.limit,
         movies_df=movies_df,
@@ -140,7 +144,7 @@ def main() -> int:
         estrategia_recomendacion="v1",
     )
     recs_neg = recomendar_peliculas(
-        emotion_es="tristeza",
+        contexto=ctx_neg,
         user_id=TEST_USER,
         limit=args.limit,
         movies_df=movies_df,

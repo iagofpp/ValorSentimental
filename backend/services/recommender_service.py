@@ -1,290 +1,215 @@
 """
-Este archivo contiene la logica del motor de recomendaciones de peliculas basado en el estado emocional del usuario y su historial de visualizacion.
-El motor utiliza un enfoque heuristico que combina:
-    - Calidad global de la pelicula (media de ratings con suavizado bayesiano).
-    - Similitud de generos con el historial del usuario.
-    - Preferencias personales inferidas de las medias de genero del usuario.
-El motor adapta su estrategia segun el estado emocional:
-    - Emocion positiva: se prioriza la exploracion de peliculas nuevas y diversas.
-    - Emocion negativa: se prioriza la zona conocida y las preferencias personales.
+Motor de recomendaciones de peliculas basado en el estado emocional del usuario y su historial de visualizacion.
+Combina calidad global (suavizado bayesiano), similitud de generos y preferencias personales.
+Adapta la estrategia segun el estado emocional usando el patron Strategy.
 """
 
 import csv
 import random
-from collections import Counter, defaultdict
+from abc import ABC, abstractmethod
+from collections import Counter
 
 from config import GLOBAL_PRIOR_COUNT, LIKE_THRESHOLD, POSITIVE_EMOTIONS, ROOT_DIR
-from repositories.history_repository import (
-    obtener_historial_usuario,
-)
+from models import ContextoEmocional, PerfilUsuario
+from repositories.history_repository import obtener_historial_usuario
+
+
+# ---------------------------------------------------------------------------
+# Carga de datos
+# ---------------------------------------------------------------------------
 
 def _cargar_estadisticas_ratings() -> tuple[dict[str, tuple[float, int]], float]:
-    """
-    Funcion que procesa ratings.csv para calcular la media y el numero de veces que se ha valorado una pelicula
-    Con esto se enriquece el dataset de peliculas para poder hacer recomendaciones mas informadas, teniendo en cuenta la calidad global de cada pelicula.
-    Ademas se calcula la media global de ratings del dataset, que se utiliza como valor de referencia para el suavizado bayesiano y para recomendar peliculas a usuarios sin historial.
-
-    Returns:
-        - Un diccionario donde la clave es el movieId y el valor es una tupla (media_rating, count_rating).
-        - La media global de ratings del dataset.
-    """
-    # Carga ratings.csv para calcular media y conteo por pelicula,
-    # mas la media global del dataset.
     ratings_path = ROOT_DIR / "data" / "ml-latest" / "ratings.csv"
     if not ratings_path.exists():
-        return {}, 0.0 # En caso de que la ruta no exista devuelve un vacio
+        return {}, 0.0
 
-    # Diccionario temporal para acumular sumas y conteos de ratings.
     movie_sum_count: dict[str, list[float | int]] = {}
     total_sum = 0.0
     total_count = 0
 
     with open(ratings_path, "r", encoding="utf-8", newline="") as f:
         for row in csv.DictReader(f):
-            # Se obtiene movieId y rating por fila; si no son validos se omiten.
             movie_id = str(row.get("movieId", "")).strip()
             if not movie_id:
                 continue
-
             try:
                 rating = float(row.get("rating", 0) or 0)
             except (TypeError, ValueError):
                 continue
-
-            # Si es la primera vez que aparece la pelicula se pone a cero su suma y conteo.
             if movie_id not in movie_sum_count:
                 movie_sum_count[movie_id] = [0.0, 0]
+            movie_sum_count[movie_id][0] += rating
+            movie_sum_count[movie_id][1] += 1
+            total_sum += rating
+            total_count += 1
 
-            movie_sum_count[movie_id][0] += rating # Suma de ratings para esta pelicula
-            movie_sum_count[movie_id][1] += 1 # Conteo de ratings para esta pelicula
-            total_sum += rating # Suma total de ratings para calcular media global
-            total_count += 1 # Conteo total de ratings para calcular media global
-
-    # Se define un diccionario final con media y conteo por pelicula
-    stats: dict[str, tuple[float, int]] = {}
-    for movie_id, (sum_rating, count_rating) in movie_sum_count.items():
-        mean = (sum_rating / count_rating) if count_rating else 0.0
-        stats[movie_id] = (mean, int(count_rating))
-
+    stats: dict[str, tuple[float, int]] = {
+        mid: (s / c, int(c))
+        for mid, (s, c) in movie_sum_count.items()
+        if c
+    }
     global_mean = (total_sum / total_count) if total_count else 0.0
     return stats, global_mean
 
 
 def cargar_dataset_movies() -> tuple[list[dict], float]:
-    """
-    Funcion que carga el dataset de peliculas (movies.csv) y añade la media y el numero de valoraciones de cada pelicula.
-
-    Returns:
-        - Una lista de diccionarios, donde cada diccionario representa una pelicula con sus atributos y las nuevas claves "rating_mean" y "rating_count".
-        - La media global de ratings del dataset, que se utiliza para recomendar peliculas a usuarios sin historial y para el suavizado bayesiano.
-    """
-    # Enriquecemos movies.csv con rating_count y rating_mean de ratings.csv.
     rating_stats, global_mean = _cargar_estadisticas_ratings()
-    # Se indica la ruta al csv con las peliculas
-    candidates = [ROOT_DIR / "data" / "ml-latest" / "movies.csv"]
+    path = ROOT_DIR / "data" / "ml-latest" / "movies.csv"
 
-    for path in candidates:
-        if path.exists():
-            with open(path, "r", encoding="utf-8", newline="") as f:
-                rows = list(csv.DictReader(f))
+    if path.exists():
+        with open(path, "r", encoding="utf-8", newline="") as f:
+            rows = list(csv.DictReader(f))
 
-            for row in rows:
-                # Para cada pelicula se añaden "rating_count" y "rating_mean" segun ratings.csv; si no hay datos se ponen a cero.
-                movie_id = str(row.get("movieId", "")).strip()
-                mean, count = rating_stats.get(movie_id, (0.0, 0))
-                row["rating_count"] = int(count)
-                row["rating_mean"] = float(mean)
+        for row in rows:
+            movie_id = str(row.get("movieId", "")).strip()
+            mean, count = rating_stats.get(movie_id, (0.0, 0))
+            row["rating_count"] = int(count)
+            row["rating_mean"] = float(mean)
 
-            return rows, global_mean
-        
-    # Si no se encuentra el dataset se devuelven datos vacios
+        return rows, global_mean
+
     return [], global_mean
 
 
-def _obtener_generos_pelicula(row: dict) -> set[str]:
-    """
-    Funcion que procesa la columna "genres" de una pelicula
+# ---------------------------------------------------------------------------
+# Helpers de perfil y scoring
+# ---------------------------------------------------------------------------
 
-    Args:
-        - row: un diccionario que representa una pelicula, con una clave "genres" que contiene los generos de la pelicula separados por "|".
-    Returns:
-        - Un conjunto de generos asociados a la pelicula, limpiando espacios y omitiendo generos vacios.
-    """
-    # Se separan generos por "|" y se limpian espacios.
+def _obtener_generos_pelicula(row: dict) -> set[str]:
     return {g.strip() for g in row.get("genres", "").split("|") if g.strip()}
 
 
 def _construir_perfil_usuario(
     movies_df: list[dict],
     history_rows: list[dict],
-) -> tuple[set[str], Counter, Counter, dict[str, float]]:
-    """
-    Funcion que construye el perfil de usuario en base a su historial de visualizacion y valoracion de peliculas.
-    
-    Args: 
-        - movies_df: lista de diccionarios con las peliculas disponibles en el dataset, cada diccionario representa una pelicula con sus atributos.
-        - history_rows: lista de diccionarios con el historial del usuario, cada diccionario representa una pelicula vista por el usuario con sus atributos, incluyendo "movie_id" y "user_rating".
-    Returns:
-        - Un conjunto de movieId de peliculas vistas por el usuario.
-        - Un contador de generos vistos por el usuario, donde la clave es el genero y el valor es el numero de veces que ha visto peliculas de ese genero.
-        - Un contador de generos gustados por el usuario, donde la clave es el genero y el valor es el numero de veces que ha valorado con un rating mayor o igual a LIKE_THRESHOLD peliculas de ese genero.
-        - Un diccionario con la media de rating del usuario por genero, donde la clave es el genero y el valor es la media de los ratings que el usuario ha dado a peliculas de ese genero.
-    """
-    # Perfil del usuario: peliculas vistas, generos vistos/gustados y media por genero.
-    peliculas_vistas = {str(row.get("movie_id", "")).strip() for row in history_rows if row.get("movie_id")}
-    contador_generos_vistos: Counter = Counter()
+) -> PerfilUsuario:
+    peliculas_vistas = {
+        str(row.get("movie_id", "")).strip()
+        for row in history_rows
+        if row.get("movie_id")
+    }
+
+    if not peliculas_vistas:
+        return PerfilUsuario(
+            peliculas_vistas=set(),
+            probabilidades_generos={},
+            contador_generos_gustados=Counter(),
+            medias_rating_por_genero={},
+            zona_confort=set(),
+            ranking_generos={},
+            tiene_historial=False,
+        )
+
     peliculas_gustadas = {
         str(row.get("movie_id", "")).strip()
         for row in history_rows
-        if row.get("movie_id") and (row.get("user_rating") is not None) and float(row.get("user_rating") or 0) >= LIKE_THRESHOLD
+        if row.get("movie_id") and row.get("user_rating") is not None
+        and float(row.get("user_rating") or 0) >= LIKE_THRESHOLD
     }
-    contador_generos_gustados: Counter = Counter()
-    sumas_ratings_generos: dict[str, float] = {}
-    conteo_puntuaciones_por_genero: dict[str, int] = {}
-
-    # Si no hay historial, se devuelve perfil vacio.
-    if not peliculas_vistas:
-        return peliculas_vistas, contador_generos_vistos, contador_generos_gustados, {}
 
     history_rating_by_movie: dict[str, float] = {}
     for row in history_rows:
         movie_id = str(row.get("movie_id", "")).strip()
-        if not movie_id:
-            continue
-        if row.get("user_rating") is None:
+        if not movie_id or row.get("user_rating") is None:
             continue
         try:
             history_rating_by_movie[movie_id] = float(row.get("user_rating") or 0)
         except (TypeError, ValueError):
             continue
 
+    contador_generos_vistos: Counter = Counter()
+    contador_generos_gustados: Counter = Counter()
+    sumas_ratings: dict[str, float] = {}
+    conteo_ratings: dict[str, int] = {}
+
     for movie in movies_df:
         movie_id = str(movie.get("movieId", "")).strip()
-        if movie_id in peliculas_vistas:
-            genres = _obtener_generos_pelicula(movie)
-            contador_generos_vistos.update(genres)
-            if movie_id in peliculas_gustadas:
-                contador_generos_gustados.update(genres)
-
-            if movie_id in history_rating_by_movie:
-                rating = history_rating_by_movie[movie_id]
-                for genre in genres:
-                    sumas_ratings_generos[genre] = sumas_ratings_generos.get(genre, 0.0) + rating
-                    conteo_puntuaciones_por_genero[genre] = conteo_puntuaciones_por_genero.get(genre, 0) + 1
+        if movie_id not in peliculas_vistas:
+            continue
+        genres = _obtener_generos_pelicula(movie)
+        contador_generos_vistos.update(genres)
+        if movie_id in peliculas_gustadas:
+            contador_generos_gustados.update(genres)
+        if movie_id in history_rating_by_movie:
+            rating = history_rating_by_movie[movie_id]
+            for g in genres:
+                sumas_ratings[g] = sumas_ratings.get(g, 0.0) + rating
+                conteo_ratings[g] = conteo_ratings.get(g, 0) + 1
 
     medias_rating_por_genero = {
-        genre: (sumas_ratings_generos[genre] / conteo_puntuaciones_por_genero[genre])
-        for genre in sumas_ratings_generos
-        if conteo_puntuaciones_por_genero.get(genre, 0) > 0
+        g: sumas_ratings[g] / conteo_ratings[g]
+        for g in sumas_ratings
+        if conteo_ratings.get(g, 0) > 0
     }
 
-    probabilidades_generos_vistos = {
-        gen: contador_generos_vistos[gen] / sum(contador_generos_vistos.values())
-        for gen in contador_generos_vistos      
+    total_vistos = sum(contador_generos_vistos.values()) or 1
+    probabilidades_generos = {
+        g: contador_generos_vistos[g] / total_vistos
+        for g in contador_generos_vistos
     }
 
-    #return peliculas_vistas, contador_generos_vistos, contador_generos_gustados, medias_rating_por_genero
-    return peliculas_vistas, probabilidades_generos_vistos, contador_generos_gustados, medias_rating_por_genero
+    gen_orden = sorted(probabilidades_generos.items(), key=lambda x: x[1], reverse=True)
+    ranking_generos = {g: i for i, (g, _) in enumerate(gen_orden)}
+
+    acumulado = 0.0
+    zona_confort: set[str] = set()
+    for g, p in gen_orden:
+        zona_confort.add(g)
+        acumulado += p
+        if acumulado >= 0.4:
+            break
+
+    return PerfilUsuario(
+        peliculas_vistas=peliculas_vistas,
+        probabilidades_generos=probabilidades_generos,
+        contador_generos_gustados=contador_generos_gustados,
+        medias_rating_por_genero=medias_rating_por_genero,
+        zona_confort=zona_confort,
+        ranking_generos=ranking_generos,
+        tiene_historial=True,
+    )
 
 
 def _puntuacion_calidad_global(row: dict, media_global_ratings: float) -> float:
-    '''
-    Funcion que calcula una puntuacion de calidad global de una pelicula
-    Usa un suavizado bayesiano con la media global del dataset como referencia
-    para evitar que peliculas con pocos ratings tengan nota muy alta cuando son apenas relevantes.
-
-    Args:
-        - row: un diccionario que representa una pelicula, con las claves "rating_count"
-        - media_global_ratings: la media global de las puntuaciones en el dataset
-    Returns:
-        - Una puntuacion de calidad global normalizada entre 0 y 1
-    '''
-    cantidad = float(row.get("rating_count", 0) or 0) # Se obtiene la cantidad de ratings de la pelicula, si no hay datos se pone a cero.
-    media = float(row.get("rating_mean", 0) or 0) # Se obtiene la media de ratings de la pelicula, si no hay datos se pone a cero.
-
+    cantidad = float(row.get("rating_count", 0) or 0)
+    media = float(row.get("rating_mean", 0) or 0)
     if cantidad <= 0:
-        suavizado = media_global_ratings # Si no hay ratings se pone la media global
+        suavizado = media_global_ratings
     else:
-        # Se aplica suavizado bayesiano
         suavizado = ((cantidad * media) + (GLOBAL_PRIOR_COUNT * media_global_ratings)) / (cantidad + GLOBAL_PRIOR_COUNT)
-    # Se devuelve la puntuacion normalizada entre 0 y 1, asumiendo que las ratings van de 0 a 5.
     return max(0.0, min(1.0, suavizado / 5.0))
 
-def _distancia_zona_confort(
-    row: dict,
-    zona_confort: set[str],
-    ranking_generos: dict[str, int],
-) -> float:
-    """
-    Funcion que calcula la distancia de una pelicula a la zona de confort del usuario
-    Si una pelicula contiene generos de zona comfort d = 0
-    En caso contrario, se queda con el genero de menor distancia
 
-    Args:
-        - row: pelicula de referencia a estudiar
-        - zona_confort: set con los dos generos mas vistos por el usuario
-        - ranking_generos: diccionario con los generos ordenados de mayor a menor por num de visualizaciones
-    Returns:
-        - Float que indica la distancia a la zona de confort de la pelicula
-    """
-
-    generos_pelicula = _obtener_generos_pelicula(row)
-    if not generos_pelicula or not ranking_generos:
-        return 1.0 # Si no hay generos asociados a la pelicula o ranking se devuelve la mayor d posible
-
-    # Si esta dentro de la zona de confort la distancia es cero
-    if generos_pelicula & zona_confort: # Se obtiene la interseccion de los dos conjuntos
+def _grado_confort_vector(peli: dict, zona_confort: set[str]) -> float:
+    generos = list(_obtener_generos_pelicula(peli))
+    if not generos or not zona_confort:
         return 0.0
-
-    # Si no esta dentro de la zona de confort se debe calcular la distancia
-    # Para cada genero de row se obtiene su pos en el ranking del usuario
-    ranking = [ranking_generos[g] for g in generos_pelicula if g  in ranking_generos]
-    if not ranking:
-        return 1.0 # No hay ningun genero en comun
-    min_rank = min(ranking) # Se coje el genero mas proximo a la zona de confort
-    d = max(0, min_rank - 1) # Nos aseguramos de no tener distancias negativas
-    # Se normaliza a un valor entre cero y uno
-    max_posible = max(1, len(ranking_generos) - 1)
-    return d / max_posible
+    return sum(1 for g in generos if g in zona_confort) / len(generos)
 
 
-def _percentil_desde_cero(arousal_actual: float, historico_arousal: list[float] | None) -> float:
-    """
-    Calcula el percentil considerando el 0.0 (calma total) como el ancla inferior.
-    Mide la intensidad absoluta dentro del rango histórico del usuario.
-    """
-    if historico_arousal is None:
-        historico_arousal = []
+def _calcular_pertenencia_zona_confort(peli: dict, zona_confort_ponderada: dict[str, float]) -> float:
+    generos = _obtener_generos_pelicula(peli)
+    if not generos or not zona_confort_ponderada:
+        return 0.0
+    pesos = [zona_confort_ponderada.get(g, 0.0) for g in generos]
+    return sum(pesos) / len(pesos)
 
-    # Incluimos el 0.0 explícitamente para que la escala siempre parta de la calma
+
+def _percentil_desde_cero(arousal_actual: float, historico_arousal: list[float]) -> float:
     valores = [float(v) for v in historico_arousal if v is not None]
-    valores.append(0.0) 
-    
-    # Ordenamos para entender el rango
+    valores.append(0.0)
     valores.sort()
 
-    # Si el valor actual es mayor que el máximo histórico, es un 1.0 (máxima intensidad)
     if arousal_actual >= valores[-1]:
         return 1.0
-    
-    # Si es menor o igual a 0, es 0.0 (calma total)
     if arousal_actual <= 0:
         return 0.0
 
-    # Contamos cuántos valores (incluyendo el 0) quedan por debajo
     menores = sum(1 for v in valores if v < arousal_actual)
-    
-    # El percentil ahora refleja la distancia desde el "suelo" (0)
-    percentil = menores / len(valores)
-    
-    return round(percentil, 4)
+    return round(menores / len(valores), 4)
 
 
 def _normalizar_valencia_actual(valencia_actual: str | float | None, emotion_es: str) -> str:
-    """
-    Normaliza valencia a {'positivo', 'negativo', 'neutro'}.
-    Si no se recibe valencia, se infiere desde la emocion actual.
-    """
     if isinstance(valencia_actual, (int, float)):
         if float(valencia_actual) > 0.5:
             return "positivo"
@@ -305,254 +230,160 @@ def _normalizar_valencia_actual(valencia_actual: str | float | None, emotion_es:
 
 
 def _valencia_a_factor(valencia_normalizada: str | float | None) -> float:
-    """
-    Mapea valencia a factor numerico V en [0, 1].
-    negativo -> 0.0, neutro -> 0.5, positivo -> 1.0
-    """
     if isinstance(valencia_normalizada, (int, float)):
         return max(0.0, min(1.0, float(valencia_normalizada)))
-
     if valencia_normalizada == "positivo":
         return 1.0
     if valencia_normalizada == "negativo":
         return 0.0
     return 0.5
 
-def _calcular_pertenencia_zona_confort(peli: dict, zona_confort_ponderada: dict[str, float]) -> float:
-    """
-    Calcula un grado de pertenencia a la zona de confort basado en los generos de la pelicula y su peso en el perfil del usuario.
-    Se devuelve un valor entre 0 y 1, donde 1 significa que la pelicula es completamente dentro de la zona de confort (tiene generos muy preferidos) y 0 significa que esta completamente fuera (no tiene generos preferidos).
-    """
-    generos = _obtener_generos_pelicula(peli)
-    if not generos or not zona_confort_ponderada:
-        return 0.0
 
-    # Se calcula el promedio del peso de los generos de la pelicula segun el perfil del usuario
-    pesos = [zona_confort_ponderada.get(g, 0.0) for g in generos]
-    if not pesos:
-        return 0.0
+def _recomendar_calidad_aleatoria(candidatas: list[dict], media_global: float, limit: int) -> list[dict]:
+    ranked = sorted(candidatas, key=lambda r: _puntuacion_calidad_global(r, media_global), reverse=True)
+    pool = ranked[:max(limit * 4, limit)]
+    if len(pool) <= limit:
+        random.shuffle(pool)
+        return pool
+    return random.sample(pool, k=limit)
 
-    return sum(pesos) / len(pesos)
 
-def _grado_confort_binario(peli: dict, zona_confort: set[str]) -> float:
-    """
-    Convierte un vector de generos a un vector de 1 y 0 donde 1 implica que ese genero esta dentro de la zona de confort
-    Con el nuevo vector devuelve el n total de 1 sobre la longitud total del array
-    Se usa para la v2
-    Args:
-        - peli: pelicula a evaluar
-        - zona_confort: set de generos que representan la zona de confort del usuario
-    Returns:
-        - Un valor entre 0 y 1 que representa el grado de confort de la pelicula
-    """
+# ---------------------------------------------------------------------------
+# Strategy pattern
+# ---------------------------------------------------------------------------
 
-    generos = list(_obtener_generos_pelicula(peli))
-    if not generos or not zona_confort:
-        return 0.0
+class EstrategiaRecomendacion(ABC):
+    @abstractmethod
+    def recomendar(
+        self,
+        peliculas_candidatas: list[dict],
+        perfil: PerfilUsuario,
+        media_global_ratings: float,
+        limit: int,
+        contexto: ContextoEmocional,
+        debug_context: dict | None,
+    ) -> list[dict]: ...
 
-    vector_binario = [1 if genero in zona_confort else 0 for genero in generos]
-    return sum(vector_binario) / len(vector_binario)
-        
+
+class EstrategiaV1(EstrategiaRecomendacion):
+    """Clasificador binario: emocion positiva → fuera de zona de confort, negativa → dentro."""
+
+    def recomendar(self, peliculas_candidatas, perfil, media_global_ratings, limit, contexto, debug_context):
+        is_positive = contexto.emocion_es in POSITIVE_EMOTIONS
+
+        if is_positive:
+            outside = [r for r in peliculas_candidatas if not (_obtener_generos_pelicula(r) & perfil.zona_confort)]
+            base = outside if outside else peliculas_candidatas
+        else:
+            inside = [r for r in peliculas_candidatas if _obtener_generos_pelicula(r) & perfil.zona_confort]
+            base = inside if inside else peliculas_candidatas
+
+        ranked = sorted(base, key=lambda r: _puntuacion_calidad_global(r, media_global_ratings), reverse=True)
+        return ranked[:limit]
+
+
+class EstrategiaV2(EstrategiaRecomendacion):
+    """Intensidad adaptativa: grado de confort continuo ponderado por calidad."""
+
+    def recomendar(self, peliculas_candidatas, perfil, media_global_ratings, limit, contexto, debug_context):
+        is_positive = contexto.emocion_es in POSITIVE_EMOTIONS
+
+        if is_positive:
+            outside = [r for r in peliculas_candidatas if not (_obtener_generos_pelicula(r) & perfil.zona_confort)]
+            base = outside if outside else peliculas_candidatas
+            ranked = sorted(
+                base,
+                key=lambda r: (1.0 - _grado_confort_vector(r, perfil.zona_confort))
+                              * _puntuacion_calidad_global(r, media_global_ratings),
+                reverse=True,
+            )
+        else:
+            inside = [r for r in peliculas_candidatas if _obtener_generos_pelicula(r) & perfil.zona_confort]
+            base = inside if inside else peliculas_candidatas
+            ranked = sorted(
+                base,
+                key=lambda r: _grado_confort_vector(r, perfil.zona_confort)
+                              * _puntuacion_calidad_global(r, media_global_ratings),
+                reverse=True,
+            )
+
+        return ranked[:limit]
+
+
+class EstrategiaV3(EstrategiaRecomendacion):
+    """Target de confort continuo: Cd = 0.5 + A * (0.5 - V), donde A es arousal percentilado."""
+
+    def recomendar(self, peliculas_candidatas, perfil, media_global_ratings, limit, contexto, debug_context):
+        a = _percentil_desde_cero(contexto.arousal_actual, contexto.historico_arousal)
+
+        if isinstance(contexto.valencia_actual, (int, float)):
+            v = _valencia_a_factor(contexto.valencia_actual)
+        else:
+            v = _valencia_a_factor(_normalizar_valencia_actual(contexto.valencia_actual, contexto.emocion_es))
+
+        if 0.45 <= v <= 0.55:
+            target_confort = 0.5
+        else:
+            target_confort = max(0.0, min(1.0, 0.5 + a * (0.5 - v)))
+
+        if debug_context is not None:
+            valencia_label = (
+                _normalizar_valencia_actual(contexto.valencia_actual, contexto.emocion_es)
+                if not isinstance(contexto.valencia_actual, (int, float))
+                else ("positivo" if v > 0.5 else "negativo" if v < 0.5 else "neutro")
+            )
+            debug_context["arousal_percentil"] = round(a, 4)
+            debug_context["valencia_factor"] = round(v, 4)
+            debug_context["target_confort"] = round(target_confort, 4)
+            debug_context["valencia_normalizada"] = valencia_label
+
+        ranked = sorted(
+            peliculas_candidatas,
+            key=lambda peli: (
+                1 - abs(_calcular_pertenencia_zona_confort(peli, perfil.probabilidades_generos) - target_confort)
+            ) * _puntuacion_calidad_global(peli, media_global_ratings),
+            reverse=True,
+        )
+        return ranked[:limit]
+
+
+_ESTRATEGIAS: dict[str, EstrategiaRecomendacion] = {
+    "v1": EstrategiaV1(),
+    "v2": EstrategiaV2(),
+    "v3": EstrategiaV3(),
+}
+
+
+# ---------------------------------------------------------------------------
+# Punto de entrada principal
+# ---------------------------------------------------------------------------
+
 def recomendar_peliculas(
-    emotion_es: str,
+    contexto: ContextoEmocional,
     user_id: str,
     limit: int,
     movies_df: list[dict],
     media_global_ratings: float,
     estrategia_recomendacion: str,
-    arousal_actual: float = 0.5,
-    historico_arousal: list[float] | None = None,
-    valencia_actual: str | float | None = None,
-    debug_context: dict[str, float | str] | None = None,
+    debug_context: dict | None = None,
 ) -> list[dict]:
-    """
-    Funcion principal que recomienda peliculas a un usuario dado su estado emocional y su historial de visualizacion.
-    
-    Args:
-        - emotion_es: el estado emocional del usuario 
-        - user_id: el ID del usuario
-        - limit: el número máximo de películas a recomendar
-        - movies_df: una lista de diccionarios que representan las películas
-        - media_global_ratings: la puntuación global promedio de las películas
-    Returns:
-        - Una lista de diccionarios que representan las películas recomendadas, ordenadas por relevancia según el estado emocional y el historial del usuario.
-    """
     if not movies_df:
         return []
 
-    # Si no hay user_id se asume que no hay historial y se recomienda en base a la calidad global y la diversidad
     history_rows = obtener_historial_usuario(user_id) if user_id else []
+    perfil = _construir_perfil_usuario(movies_df, history_rows)
 
-    peliculas_vistas, probabilidades_generos, contador_generos_gustados, medias_rating_por_genero = _construir_perfil_usuario(
-        movies_df,
-        history_rows,
-    )
-   
-    tiene_historial = len(peliculas_vistas) > 0 # Indicador de si el usuario tiene historial de visualizacion
-
-    gen_orden = sorted(probabilidades_generos.items(), key=lambda x: x[1], reverse=True)
-    ranking_generos = {g:i for i, (g,_) in enumerate(gen_orden)}
-
-    acumulado = 0
-    zona_confort = set()
-    for g, p in gen_orden:
-        zona_confort.add(g)
-        acumulado += p
-        if acumulado >= 0.4:
-            break
-
-    peliculas_no_vistas = [row for row in movies_df if str(row.get("movieId", "")).strip() not in peliculas_vistas]
-    # Si el usuario tiene historial, se recomienda entre las peliculas no vistas; si no tiene historial, se recomienda entre todas las peliculas.
+    peliculas_no_vistas = [r for r in movies_df if str(r.get("movieId", "")).strip() not in perfil.peliculas_vistas]
     peliculas_candidatas = peliculas_no_vistas if peliculas_no_vistas else movies_df
 
     if not peliculas_candidatas:
         return []
-    
-    #  Se prioriza calidad global.
-    if not tiene_historial:
-        # Se ordenan por calidad global
-        ranked = sorted(peliculas_candidatas, key=lambda r: _puntuacion_calidad_global(r, media_global_ratings), reverse=True)
-        # Se toma un pool
-        pool_size = min(len(ranked), max(limit * 4, limit))
-        candidate_pool = ranked[:pool_size] # El pool se limita a las mejores peliculas segun calidad global
 
-        if len(candidate_pool) <= limit:
-            # Se mezcla el pool para no recomendar siempre las mismas a usuarios sin historial
-            random.shuffle(candidate_pool)
-            return candidate_pool
-        
-        # Se seleccionan aleatoriamente del pool para fomentar diversidad entre usuarios sin historial, evitando recomendar siempre las mismas peliculas.
-        return random.sample(candidate_pool, k=limit)
-    
-    match(estrategia_recomendacion):
-        case "v1": 
-            """
-            Clasificador binario (dentro/fuera zona de confort)
-            Ambas variables son binarias
-            Emocion: positiva/negativa
-            Zona de confort: dentro/fuera
-            """
-            is_positive = emotion_es in POSITIVE_EMOTIONS
+    if not perfil.tiene_historial:
+        return _recomendar_calidad_aleatoria(peliculas_candidatas, media_global_ratings, limit)
 
-            if is_positive:
-                outside = [r for r in peliculas_candidatas if not (_obtener_generos_pelicula(r) & zona_confort)]
-                base = outside if outside else peliculas_candidatas
-            
-                ranked = sorted(
-                    base,
-                    key=lambda r: (
-                        _puntuacion_calidad_global(r, media_global_ratings),
-                    ),
-                    reverse=True,
-                )
-            else:
-                inside = [r for r in peliculas_candidatas if _obtener_generos_pelicula(r) & zona_confort]
-                base = inside if inside else peliculas_candidatas
-            
-                ranked = sorted(
-                    base,
-                    key=lambda r: ( 
-                        _puntuacion_calidad_global(r, media_global_ratings)),
+    estrategia = _ESTRATEGIAS.get(estrategia_recomendacion)
+    if estrategia is None:
+        return _recomendar_calidad_aleatoria(peliculas_candidatas, media_global_ratings, limit)
 
-                    reverse=True,
-                )
-
-            return ranked[:limit]
-        
-
-        case "v2":
-            """
-            Estrategia de Intensidad Adaptativa
-            Ahora una variable es continua
-            Emocion: positiva/negativa
-            Zona de confort: vector de generos
-            """
-            is_positive = emotion_es in POSITIVE_EMOTIONS
-
-            if is_positive:
-                # Intentamos buscar fuera de la zona de confort
-                outside = [r for r in peliculas_candidatas if not (_obtener_generos_pelicula(r) & zona_confort)]
-                base = outside if outside else peliculas_candidatas
-            
-                def score_positivo(r):
-
-                    grado_confort = _grado_confort_binario(r, zona_confort)
-                    calidad = _puntuacion_calidad_global(r, media_global_ratings)
-                    
-                    return (1.0 - grado_confort) * calidad
-
-                ranked = sorted(base, key=score_positivo, reverse=True)
-
-            else:
-                # Intentamos buscar dentro de la zona de confort (refugio)
-                inside = [r for r in peliculas_candidatas if _obtener_generos_pelicula(r) & zona_confort]
-                base = inside if inside else peliculas_candidatas
-            
-                def score_negativo(r):
-
-                    grado_confort = _grado_confort_binario(r, zona_confort)
-                    calidad = _puntuacion_calidad_global(r, media_global_ratings)
-
-                    return grado_confort * calidad
-
-                ranked = sorted(base, key=score_negativo, reverse=True)
-
-            return ranked[:limit]
-
-
-        case "v3":
-            # A = percentil de arousal anclado a calma 0.
-            a = _percentil_desde_cero(arousal_actual, historico_arousal)
-            # V = valencia numerica: negativo=0, neutro=0.5, positivo=1.
-            # Si llega continua, se usa directamente; si llega categorica, se normaliza.
-            v = _valencia_a_factor(valencia_actual)
-
-            # Formula propuesta: Cd = 0.5 + A * (0.5 - V)
-            # Para valencia neutra, se mantiene cerca del centro para evitar saltos bruscos.
-            if 0.45 <= v <= 0.55:
-                target_confort = 0.5 + (0.5 - a) * 0.05
-            else:
-                target_confort = 0.5 + a * (0.5 - v)
-            target_confort = max(0.0, min(1.0, target_confort))
-
-            if debug_context is not None:
-                debug_context["arousal_percentil"] = round(a, 4)
-                debug_context["valencia_factor"] = round(v, 4)
-                debug_context["target_confort"] = round(target_confort, 4)
-                debug_context["valencia_normalizada"] = _normalizar_valencia_actual(valencia_actual, emotion_es) if not isinstance(valencia_actual, (int, float)) else ("positivo" if v > 0.5 else "negativo" if v < 0.5 else "neutro")
-
-            zona_confort_ponderada: dict[str, float] = probabilidades_generos
-
-            def ranking_v3(peli):
-                # A. Grado de confort real de la película (0.0 a 1.0)
-                # Basado en la probabilidad de los géneros en el historial
-                confort_real = _calcular_pertenencia_zona_confort(peli, zona_confort_ponderada)
-                
-                # B. Distancia al Target (Diferencia absoluta)
-                # Queremos que esta distancia sea mínima
-                distancia_al_target = abs(confort_real - target_confort)
-
-                calidad = _puntuacion_calidad_global(peli, media_global_ratings)
-
-                # Score Final: Penalizamos la distancia al target y sumamos calidad/emoción
-                # Usamos 1 - distancia para que "menor distancia" sume más
-                return (1 - distancia_al_target)* calidad
-
-
-            ranked = sorted(peliculas_candidatas, key=ranking_v3, reverse=True)
-            return ranked[:limit]
-
-        case _:
-            # Se ordenan por calidad global
-            ranked = sorted(peliculas_candidatas, key=lambda r: _puntuacion_calidad_global(r, media_global_ratings), reverse=True)
-            # Se toma un pool
-            pool_size = min(len(ranked), max(limit * 4, limit))
-            candidate_pool = ranked[:pool_size] # El pool se limita a las mejores peliculas segun calidad global
-
-            if len(candidate_pool) <= limit:
-                # Se mezcla el pool para no recomendar siempre las mismas a usuarios sin historial
-                random.shuffle(candidate_pool)
-                return candidate_pool
-            
-            # Se seleccionan aleatoriamente del pool para fomentar diversidad entre usuarios sin historial, evitando recomendar siempre las mismas peliculas.
-            return random.sample(candidate_pool, k=limit)
+    return estrategia.recomendar(peliculas_candidatas, perfil, media_global_ratings, limit, contexto, debug_context)
