@@ -12,10 +12,29 @@
       </div>
 
       <div class="hero-controls">
-        <v-chip size="small" class="user-chip">
-          <v-icon start size="13">mdi-account-circle-outline</v-icon>
-          {{ userIdLabel }}
-        </v-chip>
+        <v-menu :close-on-content-click="true">
+          <template #activator="{ props: menuProps }">
+            <v-chip v-bind="menuProps" size="small" class="user-chip" style="cursor:pointer">
+              <v-icon start size="13">mdi-account-circle-outline</v-icon>
+              {{ username || 'Usuario' }}
+              <v-icon end size="13">mdi-chevron-down</v-icon>
+            </v-chip>
+          </template>
+          <v-list density="compact" rounded="lg" min-width="180">
+            <v-list-item prepend-icon="mdi-cog-outline" @click="router.push('/preferences')">
+              <v-list-item-title>Preferencias</v-list-item-title>
+            </v-list-item>
+            <v-divider class="my-1" />
+            <v-list-item prepend-icon="mdi-logout" @click="logout">
+              <v-list-item-title>Cerrar sesión</v-list-item-title>
+            </v-list-item>
+            <v-divider class="my-1" />
+            <v-list-item prepend-icon="mdi-account-remove-outline" @click="deleteDialog = true">
+              <v-list-item-title class="text-error">Eliminar cuenta</v-list-item-title>
+            </v-list-item>
+          </v-list>
+        </v-menu>
+
         <v-btn
           icon
           size="small"
@@ -28,6 +47,26 @@
       </div>
     </div>
 
+    <!-- Delete account confirmation dialog -->
+    <v-dialog v-model="deleteDialog" max-width="380">
+      <v-card rounded="xl" elevation="24" style="background: var(--vs-panel); border: 1.5px solid var(--vs-border);">
+        <v-card-title class="pa-5 pb-3" style="font-family:'Fraunces',serif; font-size:1.1rem;">
+          <v-icon color="error" size="20" class="mr-2">mdi-account-remove-outline</v-icon>
+          Eliminar cuenta
+        </v-card-title>
+        <v-card-text class="px-5" style="color: var(--vs-muted); font-size:0.9rem; line-height:1.6;">
+          Se eliminarán tu cuenta y todos tus datos permanentemente. Esta acción no se puede deshacer.
+        </v-card-text>
+        <v-card-actions class="px-5 pb-4 pt-2">
+          <v-spacer />
+          <v-btn variant="text" color="blue-grey" @click="deleteDialog = false">Cancelar</v-btn>
+          <v-btn color="error" variant="flat" rounded="lg" :loading="deleteLoading" @click="confirmDelete">
+            Eliminar todo
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+
     <p class="hero-subtitle">
       Cuéntame cómo te sientes y te recomendaré la película perfecta para tu estado de ánimo.
     </p>
@@ -35,19 +74,51 @@
 </template>
 
 <script setup>
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 import { useTheme } from "vuetify";
 
 defineProps({
-  userIdLabel: { type: String, default: "anon" },
+  username: { type: String, default: "" },
 });
 
-const router = useRouter();
-const theme  = useTheme();
-const isDark = computed(() => theme.global.current.value.dark);
+const router      = useRouter();
+const theme       = useTheme();
+const isDark      = computed(() => theme.global.current.value.dark);
+const deleteDialog  = ref(false);
+const deleteLoading = ref(false);
+
 function toggleTheme() {
   theme.global.name.value = isDark.value ? "vsLight" : "vsDark";
+}
+
+async function logout() {
+  const token = localStorage.getItem("vs_token") || "";
+  try {
+    await fetch("http://localhost:5000/auth/logout", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token }),
+    });
+  } catch { /* ignore */ }
+  ["vs_token", "vs_user_id", "vs_username"].forEach(k => localStorage.removeItem(k));
+  router.push("/login");
+}
+
+async function confirmDelete() {
+  deleteLoading.value = true;
+  const token = localStorage.getItem("vs_token") || "";
+  try {
+    await fetch("http://localhost:5000/auth/account", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token }),
+    });
+  } catch { /* ignore */ }
+  ["vs_token", "vs_user_id", "vs_username"].forEach(k => localStorage.removeItem(k));
+  deleteDialog.value  = false;
+  deleteLoading.value = false;
+  router.push("/login");
 }
 </script>
 

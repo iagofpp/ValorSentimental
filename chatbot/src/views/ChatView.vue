@@ -1,7 +1,7 @@
 <template>
   <v-main class="chat-main">
     <v-container fluid class="chat-container">
-      <AppHero :user-id-label="userIdLabel" />
+      <AppHero :username="username" />
 
       <v-row align="start" class="mt-0">
         <SidePanel
@@ -155,6 +155,7 @@ const messages    = ref([]);
 const input       = ref("");
 const loading     = ref(false);
 const userId      = ref("");
+const username    = ref("");
 const history     = ref([]);
 const estrategia  = ref(localStorage.getItem("vs_estrategia") || "v1");
 const followupByCycle    = ref({});
@@ -167,20 +168,14 @@ const confirmClearDialog = ref(false);
 const snackbar       = ref({ show: false, text: "", color: "success" });
 
 const viewedMovieIds = computed(() => new Set(history.value.map(i => String(i.movie_id))));
-const userIdLabel    = computed(() => userId.value ? userId.value.slice(0, 8) : "anon");
 
 function showSnack(text, color = "success") {
   snackbar.value = { show: true, text, color };
 }
 
 onMounted(() => {
-  const existing = localStorage.getItem("vs_user_id");
-  if (existing) { userId.value = existing; return; }
-  const generated = typeof crypto !== "undefined" && crypto.randomUUID
-    ? crypto.randomUUID()
-    : `anon_${Date.now()}_${Math.random().toString(16).slice(2)}`;
-  localStorage.setItem("vs_user_id", generated);
-  userId.value = generated;
+  userId.value   = localStorage.getItem("vs_user_id") || "";
+  username.value = localStorage.getItem("vs_username") || "";
 });
 
 watch(estrategia, v => localStorage.setItem("vs_estrategia", v));

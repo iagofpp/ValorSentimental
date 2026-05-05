@@ -10,6 +10,13 @@ from flask import Flask, jsonify, request
 from flask_cors import CORS
 
 from db import iniciar_historial_usuario
+from repositories.auth_repository import (
+    cambiar_contraseña,
+    cerrar_sesion,
+    eliminar_cuenta,
+    iniciar_sesion,
+    registrar_usuario,
+)
 from repositories.history_repository import (
     añadir_evento_emocional,
     borrar_historial_usuario,
@@ -38,6 +45,67 @@ def create_app() -> Flask:
     )
 
     analysis_service = AnalysisService(modelo, movies_df, media_rating_global)
+
+    @app.route("/auth/register", methods=["POST"])
+    def register():
+        payload = request.json or {}
+        username = str(payload.get("username", "")).strip()
+        password = str(payload.get("password", "")).strip()
+        email = str(payload.get("email", "")).strip()
+        if not username or not password:
+            return jsonify({"error": "username y password son obligatorios"}), 400
+        if len(username) < 3:
+            return jsonify({"error": "El usuario debe tener al menos 3 caracteres"}), 400
+        if len(password) < 6:
+            return jsonify({"error": "La contraseña debe tener al menos 6 caracteres"}), 400
+        result = registrar_usuario(username, password, email)
+        if not result:
+            return jsonify({"error": "El nombre de usuario ya existe"}), 409
+        return jsonify(result), 201
+
+    @app.route("/auth/login", methods=["POST"])
+    def login():
+        payload = request.json or {}
+        username = str(payload.get("username", "")).strip()
+        password = str(payload.get("password", "")).strip()
+        if not username or not password:
+            return jsonify({"error": "username y password son obligatorios"}), 400
+        result = iniciar_sesion(username, password)
+        if not result:
+            return jsonify({"error": "Credenciales incorrectas"}), 401
+        return jsonify(result)
+
+    @app.route("/auth/logout", methods=["POST"])
+    def logout():
+        payload = request.json or {}
+        token = str(payload.get("token", "")).strip()
+        cerrar_sesion(token)
+        return jsonify({"ok": True})
+
+    @app.route("/auth/password", methods=["POST"])
+    def change_password():
+        payload      = request.json or {}
+        token        = str(payload.get("token",        "")).strip()
+        old_password = str(payload.get("old_password", "")).strip()
+        new_password = str(payload.get("new_password", "")).strip()
+        if not token or not old_password or not new_password:
+            return jsonify({"error": "token, old_password y new_password son obligatorios"}), 400
+        if len(new_password) < 6:
+            return jsonify({"error": "La nueva contraseña debe tener al menos 6 caracteres"}), 400
+        if not cambiar_contraseña(token, old_password, new_password):
+            return jsonify({"error": "Contraseña actual incorrecta o sesión inválida"}), 401
+        return jsonify({"ok": True})
+
+    @app.route("/auth/account", methods=["DELETE"])
+    def delete_account():
+        payload = request.json or {}
+        token = str(payload.get("token", "")).strip()
+        if not token:
+            return jsonify({"error": "token es obligatorio"}), 400
+        result = eliminar_cuenta(token)
+        if not result:
+            return jsonify({"error": "Token inválido o cuenta no encontrada"}), 401
+        return jsonify({"ok": True, "deleted_user": result["username"]})
 
     @app.route("/analizar", methods=["POST"])
     def analizar():

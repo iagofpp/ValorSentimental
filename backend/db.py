@@ -97,4 +97,16 @@ def iniciar_historial_usuario() -> None:
             ON ciclos_recomendaciones (user_id, created_at DESC)
             """
         )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS usuarios (
+                id TEXT PRIMARY KEY,
+                username TEXT UNIQUE NOT NULL,
+                email TEXT,
+                password_hash TEXT NOT NULL,
+                session_token TEXT,
+                created_at TEXT NOT NULL
+            )
+            """
+        )
         conn.commit()

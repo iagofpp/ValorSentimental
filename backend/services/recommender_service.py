@@ -68,6 +68,15 @@ def cargar_dataset_movies() -> tuple[list[dict], float]:
 
         return rows, global_mean
 
+    fallback_path = ROOT_DIR / "data" / "procesado" / "peliculas_100_emociones.csv"
+    if fallback_path.exists():
+        with open(fallback_path, "r", encoding="utf-8", newline="") as f:
+            rows = list(csv.DictReader(f))
+        total_w = sum(float(r.get("rating_mean", 0) or 0) * int(r.get("rating_count", 0) or 0) for r in rows)
+        total_n = sum(int(r.get("rating_count", 0) or 0) for r in rows)
+        fallback_mean = (total_w / total_n) if total_n else 3.5
+        return rows, fallback_mean
+
     return [], global_mean
 
 
