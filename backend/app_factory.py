@@ -6,6 +6,7 @@ Las rutas son delegadores delgados: validan la entrada, llaman al servicio corre
 import dataclasses
 from datetime import datetime, timezone
 
+import requests as http_requests
 from flask import Flask, jsonify, request
 from flask_cors import CORS
 
@@ -26,9 +27,13 @@ from repositories.history_repository import (
     obtener_relacion_pelicula_emocion,
     añadir_pelicula_a_historial,
 )
+from config import OMDB_API_KEY
 from services.analysis_service import AnalysisService
 from services.emotion_service import analizar_texto, crear_clasificador_emociones
 from services.recommender_service import cargar_dataset_movies
+
+
+_poster_cache: dict[str, str | None] = {}
 
 
 def create_app() -> Flask:
@@ -242,6 +247,33 @@ def create_app() -> Flask:
 
         historial = obtener_peliculas_del_historial(user_id=user_id, limit=limit)
         return jsonify({"items": historial, "count": len(historial)})
+
+    @app.route("/poster/<imdb_id>", methods=["GET"])
+    def get_poster(imdb_id):
+        key = str(imdb_id).strip()
+        if not key or key == "0":
+            return jsonify({"poster_url": None})
+
+        if key in _poster_cache:
+            return jsonify({"poster_url": _poster_cache[key]})
+
+        if not OMDB_API_KEY:
+            _poster_cache[key] = None
+            return jsonify({"poster_url": None})
+
+        try:
+            resp = http_requests.get(
+                "https://www.omdbapi.com/",
+                params={"i": f"tt{key}", "apikey": OMDB_API_KEY},
+                timeout=5,
+            )
+            poster = resp.json().get("Poster") if resp.ok else None
+            url = poster if poster and poster != "N/A" else None
+        except Exception:
+            url = None
+
+        _poster_cache[key] = url
+        return jsonify({"poster_url": url})
 
     @app.route("/historial/transiciones", methods=["GET"])
     def obtener_transiciones():

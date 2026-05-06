@@ -1,9 +1,15 @@
 """
-Este archivo contiene rutas, constantes y configuracion como modelos pre-cargados 
-que se utilizan en varias partes del backend. 
+Este archivo contiene rutas, constantes y configuracion como modelos pre-cargados
+que se utilizan en varias partes del backend.
 """
 
+import os
 from pathlib import Path
+
+from dotenv import load_dotenv
+
+# Load environment variables from .env file
+load_dotenv(Path(__file__).parent / ".env")
 
 # El directorio raiz del proyecto es /ValorSentimental.
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -32,3 +38,7 @@ OLLAMA_URL = "http://localhost:11434/api/generate"
 LIKE_THRESHOLD = 4.0
 # Prior de suavizado para score global (evita sesgo por pocas valoraciones).
 GLOBAL_PRIOR_COUNT = 50.0
+
+# OMDB API key — set in environment variable OMDB_API_KEY.
+# Free key at https://www.omdbapi.com/apikey.aspx (1000 requests/day)
+OMDB_API_KEY = os.getenv("OMDB_API_KEY", "")

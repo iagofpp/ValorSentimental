@@ -8,23 +8,35 @@
           <v-icon size="14" color="amber-darken-1" class="mr-1">mdi-filmstrip</v-icon>
           Visto recientemente
         </div>
-        <v-btn
-          size="x-small"
-          variant="tonal"
-          color="error"
-          icon
-          :disabled="!history.length || clearLoading"
-          title="Borrar historial"
-          @click="emit('clear-history')"
-        >
-          <v-icon size="15">mdi-delete-sweep-outline</v-icon>
-        </v-btn>
+        <div class="header-actions">
+          <v-btn
+            v-if="history.length"
+            size="x-small"
+            variant="text"
+            color="primary"
+            class="mr-1"
+            @click="emit('show-all-history')"
+          >
+            Ver todo
+          </v-btn>
+          <v-btn
+            size="x-small"
+            variant="tonal"
+            color="error"
+            icon
+            :disabled="!history.length || clearLoading"
+            title="Borrar historial"
+            @click="emit('clear-history')"
+          >
+            <v-icon size="15">mdi-delete-sweep-outline</v-icon>
+          </v-btn>
+        </div>
       </div>
 
       <v-card-text class="pt-1 pb-3">
         <template v-if="history.length">
           <div
-            v-for="item in history.slice(0, 8)"
+            v-for="item in history.slice(0, 3)"
             :key="item.id"
             class="history-item"
           >
@@ -39,31 +51,13 @@
               </div>
             </div>
           </div>
+          <div v-if="history.length > 3" class="more-hint" @click="emit('show-all-history')">
+            +{{ history.length - 3 }} más
+          </div>
         </template>
         <div v-else class="empty-history">
           <v-icon size="26" color="blue-grey" class="mb-2">mdi-movie-open-outline</v-icon>
           <p>Aún no has marcado ninguna película como vista.</p>
-        </div>
-      </v-card-text>
-    </v-card>
-
-    <!-- How it works -->
-    <v-card class="panel-card mt-3" rounded="xl" elevation="0">
-      <div class="panel-header px-4 pt-4 pb-2">
-        <div class="panel-label">
-          <v-icon size="14" color="primary" class="mr-1">mdi-information-outline</v-icon>
-          Cómo funciona
-        </div>
-      </div>
-      <v-card-text class="pt-1 pb-3">
-        <div v-for="item in howItems" :key="item.title" class="how-item">
-          <div class="how-icon" :style="{ background: item.bg }">
-            <v-icon size="16" :color="item.color">{{ item.icon }}</v-icon>
-          </div>
-          <div>
-            <div class="how-title">{{ item.title }}</div>
-            <div class="how-desc">{{ item.desc }}</div>
-          </div>
         </div>
       </v-card-text>
     </v-card>
@@ -79,31 +73,7 @@ defineProps({
   clearLoading: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(["clear-history"]);
-
-const howItems = [
-  {
-    icon:  "mdi-emoticon-happy-outline",
-    color: "amber-darken-1",
-    bg:    "rgba(245,158,11,0.1)",
-    title: "Estado positivo",
-    desc:  "Te recomiendo películas nuevas que no hayas visto.",
-  },
-  {
-    icon:  "mdi-heart-outline",
-    color: "primary",
-    bg:    "rgba(102,126,234,0.1)",
-    title: "Estado negativo",
-    desc:  "Busco películas cercanas a lo que ya te gustó.",
-  },
-  {
-    icon:  "mdi-chart-bell-curve",
-    color: "teal-darken-1",
-    bg:    "rgba(20,184,166,0.1)",
-    title: "Seguimiento emocional",
-    desc:  "Compara cómo te sentiste antes y después de ver la película.",
-  },
-];
+const emit = defineEmits(["clear-history", "show-all-history"]);
 </script>
 
 <style scoped>
@@ -119,6 +89,11 @@ const howItems = [
   display: flex;
   align-items: center;
   justify-content: space-between;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
 }
 
 .panel-label {
@@ -170,6 +145,17 @@ const howItems = [
 
 .history-rating { color: #F59E0B; font-weight: 600; }
 
+.more-hint {
+  font-size: 0.76rem;
+  color: var(--vs-muted);
+  text-align: center;
+  padding: 6px 0 2px;
+  cursor: pointer;
+  transition: color 0.15s;
+}
+
+.more-hint:hover { color: var(--vs-text); }
+
 .empty-history {
   display: flex;
   flex-direction: column;
@@ -184,38 +170,5 @@ const howItems = [
   color: var(--vs-muted);
   max-width: 22ch;
   line-height: 1.5;
-}
-
-/* How it works */
-.how-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  margin-bottom: 14px;
-}
-
-.how-item:last-child { margin-bottom: 0; }
-
-.how-icon {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.how-title {
-  font-weight: 600;
-  font-size: 0.86rem;
-  color: var(--vs-text);
-  margin-bottom: 2px;
-}
-
-.how-desc {
-  font-size: 0.78rem;
-  color: var(--vs-muted);
-  line-height: 1.45;
 }
 </style>

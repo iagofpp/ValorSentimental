@@ -52,8 +52,26 @@ def _cargar_estadisticas_ratings() -> tuple[dict[str, tuple[float, int]], float]
     return stats, global_mean
 
 
+def _cargar_links() -> dict[str, str]:
+    """Returns {movieId: imdbId} from links.csv (tries full dataset first, then small)."""
+    candidates = [
+        ROOT_DIR / "data" / "ml-latest" / "links.csv",
+        ROOT_DIR / "notebooks" / "data" / "raw" / "ml-latest-small" / "links.csv",
+    ]
+    for path in candidates:
+        if path.exists():
+            with open(path, "r", encoding="utf-8", newline="") as f:
+                return {
+                    str(row.get("movieId", "")).strip(): str(row.get("imdbId", "")).strip()
+                    for row in csv.DictReader(f)
+                    if str(row.get("imdbId", "")).strip()
+                }
+    return {}
+
+
 def cargar_dataset_movies() -> tuple[list[dict], float]:
     rating_stats, global_mean = _cargar_estadisticas_ratings()
+    links = _cargar_links()
     path = ROOT_DIR / "data" / "ml-latest" / "movies.csv"
 
     if path.exists():
@@ -65,6 +83,7 @@ def cargar_dataset_movies() -> tuple[list[dict], float]:
             mean, count = rating_stats.get(movie_id, (0.0, 0))
             row["rating_count"] = int(count)
             row["rating_mean"] = float(mean)
+            row["imdb_id"] = links.get(movie_id, "")
 
         return rows, global_mean
 
@@ -72,6 +91,9 @@ def cargar_dataset_movies() -> tuple[list[dict], float]:
     if fallback_path.exists():
         with open(fallback_path, "r", encoding="utf-8", newline="") as f:
             rows = list(csv.DictReader(f))
+        for row in rows:
+            movie_id = str(row.get("movieId", "")).strip()
+            row["imdb_id"] = links.get(movie_id, "")
         total_w = sum(float(r.get("rating_mean", 0) or 0) * int(r.get("rating_count", 0) or 0) for r in rows)
         total_n = sum(int(r.get("rating_count", 0) or 0) for r in rows)
         fallback_mean = (total_w / total_n) if total_n else 3.5
@@ -257,6 +279,16 @@ def _recomendar_calidad_aleatoria(candidatas: list[dict], media_global: float, l
     return random.sample(pool, k=limit)
 
 
+def _sample_from_ranked(ranked: list[dict], limit: int) -> list[dict]:
+    """Sample randomly from the top pool to avoid always returning identical results."""
+    pool_size = max(limit * 5, 30)
+    pool = ranked[:pool_size]
+    if len(pool) <= limit:
+        random.shuffle(pool)
+        return pool
+    return random.sample(pool, k=limit)
+
+
 # ---------------------------------------------------------------------------
 # Strategy pattern
 # ---------------------------------------------------------------------------
@@ -288,7 +320,7 @@ class EstrategiaV1(EstrategiaRecomendacion):
             base = inside if inside else peliculas_candidatas
 
         ranked = sorted(base, key=lambda r: _puntuacion_calidad_global(r, media_global_ratings), reverse=True)
-        return ranked[:limit]
+        return _sample_from_ranked(ranked, limit)
 
 
 class EstrategiaV2(EstrategiaRecomendacion):
@@ -316,7 +348,7 @@ class EstrategiaV2(EstrategiaRecomendacion):
                 reverse=True,
             )
 
-        return ranked[:limit]
+        return _sample_from_ranked(ranked, limit)
 
 
 class EstrategiaV3(EstrategiaRecomendacion):
@@ -353,7 +385,7 @@ class EstrategiaV3(EstrategiaRecomendacion):
             ) * _puntuacion_calidad_global(peli, media_global_ratings),
             reverse=True,
         )
-        return ranked[:limit]
+        return _sample_from_ranked(ranked, limit)
 
 
 _ESTRATEGIAS: dict[str, EstrategiaRecomendacion] = {

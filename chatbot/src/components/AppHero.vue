@@ -12,6 +12,19 @@
       </div>
 
       <div class="hero-controls">
+        <v-btn
+          v-if="historyCount > 0"
+          icon
+          size="small"
+          variant="text"
+          title="Historial de visionado"
+          @click="$emit('show-history')"
+        >
+          <v-badge :content="historyCount" color="amber-darken-1" :max="99">
+            <v-icon size="18">mdi-history</v-icon>
+          </v-badge>
+        </v-btn>
+
         <v-menu :close-on-content-click="true">
           <template #activator="{ props: menuProps }">
             <v-chip v-bind="menuProps" size="small" class="user-chip" style="cursor:pointer">
@@ -79,8 +92,11 @@ import { useRouter } from "vue-router";
 import { useTheme } from "vuetify";
 
 defineProps({
-  username: { type: String, default: "" },
+  username:     { type: String, default: "" },
+  historyCount: { type: Number, default: 0 },
 });
+
+defineEmits(["show-history"]);
 
 const router      = useRouter();
 const theme       = useTheme();

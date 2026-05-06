@@ -1,40 +1,45 @@
 from collections import Counter
 from dataclasses import dataclass, field
+from datetime import datetime
 
 
 @dataclass
-class PerfilUsuario:
-    peliculas_vistas: set[str]
-    probabilidades_generos: dict[str, float]
-    contador_generos_gustados: Counter
-    medias_rating_por_genero: dict[str, float]
-    zona_confort: set[str]
-    ranking_generos: dict[str, int]
-    tiene_historial: bool
-
+class Usuario:
+    id: str
+    name: str
+    token: str
 
 @dataclass
-class ContextoEmocional:
-    emocion_es: str
-    arousal_actual: float
-    valencia_actual: float | str | None
-    historico_arousal: list[float] = field(default_factory=list)
-
+class PeliculaVista:
+    id: int
+    user_id: str
+    movie_id: str
+    titulo: str
+    emocion: str
+    valoracion: float | None
+    texto: str
+    tiempo: str
 
 @dataclass
-class ResultadoAnalisis:
-    emociones: list[dict]
-    emocion_dominante: str
-    valencia_dominante: str
-    valencia_continua: float
-    arousal_actual: float
-    estrategia: str
-    debug_recomendacion: dict
-    historico_arousal_size: int
-    emocion_anterior: str | None
-    modo_recomendacion: str
-    ciclo_recomendacion_id: int | None
-    chatbot_texto: str
-    chatbot_fuente: str
-    pelicula_transicion: dict | None
-    recomendaciones: list[dict]
+class Emocion:
+    id: int
+    user_id: int
+    texto: str
+    emocion: str
+    tiempo: str
+
+@dataclass
+class Ciclo:
+    id: int
+    user_id: str
+    texto_pre: str
+    texto_post: str
+    emocion_pre_: str
+    emocion_post: str
+    valencia_pre: str
+    valencia_post: str
+    tiempo_pre: str
+    tiempo_post: str
+    estrategia: int
+    movie_id: str | None
+    movie_titulo: str | None

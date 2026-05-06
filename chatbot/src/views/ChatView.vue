@@ -1,14 +1,41 @@
 <template>
   <v-main class="chat-main">
     <v-container fluid class="chat-container">
-      <AppHero :username="username" />
+      <AppHero
+        :username="username"
+        :history-count="history.length"
+        @show-history="fullHistoryDialog = true"
+      />
+
+      <!-- Recently viewed bar -->
+      <div v-if="history.length" class="recent-bar mb-3">
+        <span class="recent-label">
+          <v-icon size="13" class="mr-1">mdi-history</v-icon>
+          Visto recientemente
+        </span>
+        <div class="recent-chips">
+          <div
+            v-for="item in history.slice(0, 3)"
+            :key="item.id"
+            class="recent-chip"
+          >
+            <span class="recent-chip-emoji">{{ emotionEmoji(item.emotion) }}</span>
+            <span class="recent-chip-title">{{ item.title || item.movie_id }}</span>
+            <span v-if="item.user_rating != null" class="recent-chip-rating">{{ item.user_rating }}★</span>
+          </div>
+        </div>
+        <v-btn
+          size="x-small"
+          variant="text"
+          color="primary"
+          class="ml-2 flex-shrink-0"
+          @click="fullHistoryDialog = true"
+        >
+          Ver todo
+        </v-btn>
+      </div>
 
       <v-row align="start" class="mt-0">
-        <SidePanel
-          :history="history"
-          :clear-loading="clearHistoryLoading"
-          @clear-history="confirmClearDialog = true"
-        />
         <MessageFeed
           :messages="messages"
           :loading="loading"
@@ -104,6 +131,49 @@
       </v-card>
     </v-dialog>
 
+    <!-- Full History Dialog -->
+    <v-dialog v-model="fullHistoryDialog" max-width="500" scrollable>
+      <v-card class="dialog-card" rounded="xl" elevation="24">
+        <v-card-title class="dialog-title pa-5 pb-3">
+          <v-icon color="amber-darken-1" size="20" class="mr-2">mdi-filmstrip</v-icon>
+          Historial completo
+        </v-card-title>
+        <v-card-text class="px-4 pb-2" style="max-height: 420px; overflow-y: auto;">
+          <template v-if="history.length">
+            <div
+              v-for="item in history"
+              :key="item.id"
+              class="fh-item"
+            >
+              <span class="fh-emoji">{{ emotionEmoji(item.emotion) }}</span>
+              <div class="fh-body">
+                <div class="fh-movie">{{ item.title || item.movie_id }}</div>
+                <div class="fh-meta">
+                  <span>{{ item.emotion || "neutral" }}</span>
+                  <span v-if="item.user_rating != null" class="fh-rating">{{ item.user_rating }}★</span>
+                </div>
+              </div>
+            </div>
+          </template>
+          <div v-else class="fh-empty">No hay películas en el historial.</div>
+        </v-card-text>
+        <v-card-actions class="px-5 pb-4 pt-2">
+          <v-btn
+            variant="tonal"
+            color="error"
+            size="small"
+            :disabled="!history.length || clearHistoryLoading"
+            @click="fullHistoryDialog = false; confirmClearDialog = true"
+          >
+            <v-icon size="16" class="mr-1">mdi-delete-sweep-outline</v-icon>
+            Borrar todo
+          </v-btn>
+          <v-spacer />
+          <v-btn variant="text" color="blue-grey" @click="fullHistoryDialog = false">Cerrar</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+
     <!-- Confirm Clear Dialog -->
     <v-dialog v-model="confirmClearDialog" max-width="380">
       <v-card class="dialog-card" rounded="xl" elevation="24">
@@ -149,7 +219,7 @@
 import { computed, onMounted, ref, watch } from "vue";
 import AppHero from "../components/AppHero.vue";
 import MessageFeed from "../components/MessageFeed.vue";
-import SidePanel from "../components/SidePanel.vue";
+import { emotionInfoBySpanish } from "../constants/emotions";
 
 const messages    = ref([]);
 const input       = ref("");
@@ -162,12 +232,17 @@ const followupByCycle    = ref({});
 const clearHistoryLoading = ref(false);
 
 const pendingViewOp  = ref(null);
+const fullHistoryDialog  = ref(false);
 const ratingDialog   = ref({ open: false, value: 3, movieTitle: "" });
 const postDialog     = ref({ open: false, text: "", movieTitle: "", cycleId: null, movieId: null, movieTitleFull: "" });
 const confirmClearDialog = ref(false);
 const snackbar       = ref({ show: false, text: "", color: "success" });
 
 const viewedMovieIds = computed(() => new Set(history.value.map(i => String(i.movie_id))));
+
+function emotionEmoji(emotion) {
+  return emotionInfoBySpanish(emotion)?.emoji ?? "🎬";
+}
 
 function showSnack(text, color = "success") {
   snackbar.value = { show: true, text, color };
@@ -320,7 +395,7 @@ async function confirmClearHistory() {
 }
 
 .chat-container {
-  max-width: 1400px;
+  max-width: 1000px;
   margin: 0 auto;
   padding: 24px 20px 40px;
   position: relative;
@@ -351,5 +426,109 @@ async function confirmClearHistory() {
   border-radius: 50%;
   pointer-events: none;
   z-index: 0;
+}
+
+/* Recently viewed bar */
+.recent-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  background: var(--vs-panel);
+  border: 1px solid var(--vs-border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.recent-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--vs-muted);
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.recent-chips {
+  display: flex;
+  gap: 6px;
+  overflow: hidden;
+  flex: 1;
+}
+
+.recent-chip {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  background: var(--vs-movie-bg);
+  border: 1px solid var(--vs-border);
+  border-radius: 999px;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  max-width: 200px;
+  overflow: hidden;
+}
+
+.recent-chip-emoji { flex-shrink: 0; font-size: 0.85rem; }
+
+.recent-chip-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--vs-text);
+  font-weight: 500;
+}
+
+.recent-chip-rating {
+  color: #F59E0B;
+  font-weight: 600;
+  font-size: 0.7rem;
+  flex-shrink: 0;
+}
+
+/* Full history dialog */
+.fh-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  margin-bottom: 4px;
+  background: var(--vs-movie-bg);
+  border: 1px solid var(--vs-border);
+}
+
+.fh-emoji { font-size: 1.1rem; line-height: 1.4; flex-shrink: 0; }
+
+.fh-body  { min-width: 0; }
+
+.fh-movie {
+  color: var(--vs-text);
+  font-weight: 600;
+  font-size: 0.88rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fh-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.76rem;
+  color: var(--vs-muted);
+  margin-top: 1px;
+}
+
+.fh-rating { color: #F59E0B; font-weight: 600; }
+
+.fh-empty {
+  text-align: center;
+  padding: 30px 0;
+  font-size: 0.85rem;
+  color: var(--vs-muted);
 }
 </style>

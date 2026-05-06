@@ -1,5 +1,5 @@
 <template>
-  <v-col cols="12" md="8">
+  <v-col cols="12">
     <v-card class="chat-card" rounded="xl" elevation="0">
       <v-card-text ref="feedEl" class="feed-scroll">
 
@@ -119,31 +119,48 @@
                 No hay recomendaciones disponibles.
               </v-alert>
 
-              <div v-else class="movie-list">
+              <div v-else class="poster-grid">
                 <div
                   v-for="movie in msg.recommendations.slice(0, 6)"
                   :key="movie.movieId"
-                  class="movie-item"
+                  class="poster-card"
+                  :class="{ 'poster-card--viewed': viewedMovieIds.has(String(movie.movieId)) }"
                 >
-                  <div class="movie-info">
-                    <v-icon size="14" color="blue-grey" class="movie-icon">mdi-filmstrip</v-icon>
-                    <div class="movie-text">
-                      <div class="movie-title">{{ movie.title }}</div>
-                      <div class="movie-genres">{{ movie.genres }}</div>
+                  <!-- Poster thumbnail -->
+                  <div class="poster-thumb" :style="posters[String(movie.imdb_id)] ? {} : posterStyle(movie.title)">
+                    <img
+                      v-if="posters[String(movie.imdb_id)]"
+                      :src="posters[String(movie.imdb_id)]"
+                      :alt="movie.title"
+                      class="poster-real-img"
+                      loading="lazy"
+                    />
+                    <template v-else>
+                      <v-icon size="32" color="white" style="opacity: 0.55;">mdi-filmstrip</v-icon>
+                      <div class="poster-initials">{{ movieInitials(movie.title) }}</div>
+                    </template>
+                    <div v-if="viewedMovieIds.has(String(movie.movieId))" class="poster-seen-badge">
+                      <v-icon size="14" color="white">mdi-check</v-icon>
                     </div>
                   </div>
-                  <v-btn
-                    size="x-small"
-                    :variant="viewedMovieIds.has(String(movie.movieId)) ? 'tonal' : 'flat'"
-                    :color="viewedMovieIds.has(String(movie.movieId)) ? 'success' : 'amber-darken-1'"
-                    :disabled="viewedMovieIds.has(String(movie.movieId))"
-                    rounded="lg"
-                    class="mark-btn"
-                    @click="$emit('mark-viewed', movie, msg.dominantEmotion, msg.text, msg.recommendationCycleId)"
-                  >
-                    <v-icon v-if="viewedMovieIds.has(String(movie.movieId))" size="12" class="mr-1">mdi-check</v-icon>
-                    {{ viewedMovieIds.has(String(movie.movieId)) ? 'Vista' : 'Marcar vista' }}
-                  </v-btn>
+                  <!-- Poster info -->
+                  <div class="poster-body">
+                    <div class="poster-title" :title="movie.title">{{ movie.title }}</div>
+                    <div class="poster-genres">{{ firstGenre(movie.genres) }}</div>
+                    <v-btn
+                      size="x-small"
+                      :variant="viewedMovieIds.has(String(movie.movieId)) ? 'tonal' : 'flat'"
+                      :color="viewedMovieIds.has(String(movie.movieId)) ? 'success' : 'amber-darken-1'"
+                      :disabled="viewedMovieIds.has(String(movie.movieId))"
+                      rounded="lg"
+                      class="poster-btn mt-1"
+                      block
+                      @click="$emit('mark-viewed', movie, msg.dominantEmotion, msg.text, msg.recommendationCycleId)"
+                    >
+                      <v-icon v-if="viewedMovieIds.has(String(movie.movieId))" size="11" class="mr-1">mdi-check</v-icon>
+                      {{ viewedMovieIds.has(String(movie.movieId)) ? 'Vista' : 'Marcar vista' }}
+                    </v-btn>
+                  </div>
                 </div>
               </div>
             </div>
@@ -194,7 +211,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, ref, watch } from "vue";
+import { computed, nextTick, reactive, ref, watch } from "vue";
 import { useTheme } from "vuetify";
 import { dominantEmotionInfo, emotionInfo } from "../constants/emotions";
 import MessageComposer from "./MessageComposer.vue";
@@ -210,8 +227,34 @@ const props = defineProps({
 
 defineEmits(["mark-viewed", "update:input", "update:estrategia", "analyze", "quick-fill"]);
 
-const theme   = useTheme();
-const feedEl  = ref(null);
+const theme    = useTheme();
+const feedEl   = ref(null);
+const posters  = reactive({}); // { [tmdb_id]: url | null }
+
+async function loadPoster(imdbId) {
+  const key = String(imdbId);
+  if (!imdbId || key in posters) return;
+  posters[key] = null;
+  try {
+    const res  = await fetch(`http://localhost:5000/poster/${key}`);
+    const data = await res.json();
+    posters[key] = data.poster_url || null;
+  } catch { /* keep null */ }
+}
+
+watch(
+  () => props.messages,
+  (msgs) => {
+    for (const msg of msgs) {
+      if (msg.type === "result") {
+        for (const movie of msg.recommendations ?? []) {
+          if (movie.imdb_id) loadPoster(movie.imdb_id);
+        }
+      }
+    }
+  },
+  { immediate: true, deep: true },
+);
 
 const barBgColor = computed(() =>
   theme.global.current.value.dark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.06)"
@@ -225,6 +268,46 @@ const examples = [
 
 const strategyMap = { v1: "Básica", v2: "Avanzada", v3: "Experimental" };
 function strategyLabel(key) { return strategyMap[key] || key; }
+
+function firstGenre(genres) {
+  if (!genres) return "";
+  return genres.split("|")[0];
+}
+
+function movieInitials(title) {
+  if (!title) return "?";
+  return title
+    .replace(/\s*\(\d{4}\)\s*$/, "")
+    .split(/\s+/)
+    .filter(w => w.length > 2)
+    .slice(0, 2)
+    .map(w => w[0].toUpperCase())
+    .join("") || title[0].toUpperCase();
+}
+
+const POSTER_GRADIENTS = [
+  ["#667eea", "#764ba2"],
+  ["#f59e0b", "#ef4444"],
+  ["#10b981", "#0d9488"],
+  ["#6366f1", "#8b5cf6"],
+  ["#ec4899", "#a855f7"],
+  ["#14b8a6", "#3b82f6"],
+  ["#f97316", "#dc2626"],
+  ["#3b82f6", "#6366f1"],
+  ["#84cc16", "#059669"],
+  ["#e11d48", "#9333ea"],
+];
+
+function posterStyle(title) {
+  let hash = 0;
+  for (let i = 0; i < (title?.length ?? 0); i++) {
+    hash = (hash * 31 + title.charCodeAt(i)) | 0;
+  }
+  const [c1, c2] = POSTER_GRADIENTS[Math.abs(hash) % POSTER_GRADIENTS.length];
+  return {
+    background: `linear-gradient(145deg, ${c1}, ${c2})`,
+  };
+}
 
 async function scrollToBottom() {
   await nextTick();
@@ -247,7 +330,8 @@ watch(() => props.loading, val => { if (val) scrollToBottom(); });
 }
 
 .feed-scroll {
-  max-height: 63vh;
+  height: calc(100vh - 360px);
+  min-height: 320px;
   overflow-y: auto;
   padding: 20px;
   scroll-behavior: smooth;
@@ -462,7 +546,7 @@ watch(() => props.loading, val => { if (val) scrollToBottom(); });
   display: flex;
   align-items: center;
   gap: 4px;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
 }
 
 .reco-title {
@@ -473,45 +557,103 @@ watch(() => props.loading, val => { if (val) scrollToBottom(); });
 
 .reco-title strong { color: var(--vs-text); }
 
-.movie-list { display: flex; flex-direction: column; gap: 5px; }
+/* ── Poster grid ─────────────────────────────── */
+.poster-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 12px;
+}
 
-.movie-item {
+.poster-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--vs-border);
+  background: var(--vs-movie-bg);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.poster-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+}
+
+.poster-card--viewed {
+  opacity: 0.65;
+}
+
+.poster-thumb {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  overflow: hidden;
+}
+
+.poster-real-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 0;
+}
+
+.poster-initials {
+  color: rgba(255,255,255,0.9);
+  font-weight: 800;
+  font-size: 1.4rem;
+  letter-spacing: 0.04em;
+  text-shadow: 0 1px 4px rgba(0,0,0,0.4);
+  font-family: "Fraunces", serif;
+}
+
+.poster-seen-badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(34,197,94,0.85);
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 9px 12px;
-  background: var(--vs-movie-bg);
-  border: 1px solid var(--vs-border);
-  border-radius: 10px;
-  transition: background 0.18s ease;
+  justify-content: center;
 }
 
-.movie-item:hover { background: var(--vs-movie-hover); }
-
-.movie-info {
+.poster-body {
+  padding: 8px 8px 10px;
   display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
 }
 
-.movie-icon { flex-shrink: 0; margin-top: 2px; }
-
-.movie-text  { min-width: 0; }
-
-.movie-title {
-  font-weight: 600;
-  font-size: 0.88rem;
+.poster-title {
+  font-weight: 700;
+  font-size: 0.78rem;
   color: var(--vs-text);
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.poster-genres {
+  font-size: 0.68rem;
+  color: var(--vs-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.movie-genres { font-size: 0.74rem; color: var(--vs-muted); margin-top: 1px; }
-
-.mark-btn    { flex-shrink: 0; font-size: 0.72rem !important; }
+.poster-btn { font-size: 0.68rem !important; }
 
 /* ── Loading ─────────────────────────────────── */
 .loading-row {
@@ -524,13 +666,13 @@ watch(() => props.loading, val => { if (val) scrollToBottom(); });
 }
 
 @media (max-width: 960px) {
-  .feed-scroll { max-height: none; min-height: 320px; }
+  .feed-scroll { height: auto; min-height: 320px; }
   .bar-row     { grid-template-columns: 90px 1fr 36px; }
+  .poster-grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
 }
 
 @media (max-width: 600px) {
-  .movie-item  { flex-direction: column; align-items: flex-start; gap: 6px; }
-  .mark-btn    { align-self: flex-end; }
   .bar-row     { grid-template-columns: 80px 1fr 32px; }
+  .poster-grid { grid-template-columns: repeat(3, 1fr); gap: 8px; }
 }
 </style>
