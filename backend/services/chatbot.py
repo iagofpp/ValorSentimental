@@ -1,13 +1,12 @@
 """
 Este archivo se encarga de generar el texto que el chatbot mostrará al usuario
-basado en su estado emocional, recomendaciones y eventos anteriores. Se intenta usar
-Ollama para generar respuestas más naturales, pero se incluye una plantilla de respaldo
-en caso de que falle la generación.
+basado en su estado emocional, recomendaciones y eventos anteriores. Se usa la
+Inference API de HuggingFace como generador principal, con plantilla de respaldo.
 """
 
 import requests as http_requests
 
-from config import OLLAMA_URL, TEXT_MODEL_NAME
+from config import HF_TOKEN, HF_TEXT_MODEL, HF_INFERENCE_URL
 
 def construir_respuesta_manual(
     emocion_dominante: str, 
@@ -130,7 +129,6 @@ def generar_texto_chatbot(
     )
 
     try:
-        # Primero se intenta generar el texto con Ollama
         prompt = _construir_prompt(
             emocion_dominante=emocion_dominante,
             modo_recomendacion=modo_recomendacion,
@@ -139,28 +137,28 @@ def generar_texto_chatbot(
             pelicula_transicion=pelicula_transicion,
         )
 
-        # Se hace la llamada a Ollama con el prompt construido
-        payload = {
-            "model": TEXT_MODEL_NAME,
-            "prompt": prompt,
-            "stream": False, # No necesitamos streaming para esta respuesta, queremos la respuesta completa de una vez.
-            "options": {
-                "temperature": 0.7, # Un poco de aleatoriedad para respuestas mas variadas, pero sin perder coherencia.
-                "top_p": 0.9, # Consideramos el top 90% de las opciones para generar respuestas mas naturales.
-                "num_predict": 120, # Limite de tokens para la respuesta, suficiente para 3 frases pero evitando respuestas demasiado largas.
-            },
+        # Nuevo router HuggingFace usa formato OpenAI-compatible
+        url = f"{HF_INFERENCE_URL}/{HF_TEXT_MODEL}/v1/chat/completions"
+        headers = {
+            "Authorization": f"Bearer {HF_TOKEN}",
+            "Content-Type": "application/json",
         }
-        # Se hace la solicitud POST a Ollama
-        #res = http_requests.post(OLLAMA_URL, json=payload, timeout=20) 
-        res = http_requests.post(OLLAMA_URL, json=payload) # Se elimina timeout para forzar Ollama
-        if res.ok:
-            data = res.json()
-            generated = str(data.get("response", "")).strip()
-            if generated:
-                return generated, "ollama"
+        payload = {
+            "model": HF_TEXT_MODEL,
+            "messages": [{"role": "user", "content": prompt}],
+            "max_tokens": 120,
+            "temperature": 0.7,
+            "top_p": 0.9,
+        }
+        res = http_requests.post(url, headers=headers, json=payload, timeout=20)
+        res.raise_for_status()
+        data = res.json()
+        generated = str(data["choices"][0]["message"]["content"]).strip() if data.get("choices") else ""
+        if generated:
+            return generated, "huggingface"
 
-        print(f"Aviso: Ollama devolvio HTTP {res.status_code}. Se usa plantilla.")
+        print("Aviso: HuggingFace devolvio respuesta vacia. Se usa plantilla.")
     except Exception as exc:
-        print(f"Aviso: fallo generando texto con Ollama ({exc}). Se usa plantilla.")
+        print(f"Aviso: fallo generando texto con HuggingFace ({exc}). Se usa plantilla.")
 
     return respuesta_manual, "template-fallback"

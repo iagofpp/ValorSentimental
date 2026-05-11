@@ -7,7 +7,8 @@
       "Bash(Get-ChildItem -Path \"c:\\\\Users\\\\usuario\\\\Desktop\\\\ValorSentimental\" -Recurse -Force)",
       "Bash(Select-Object -Property FullName, Name)",
       "Bash(ConvertTo-Json)",
-      "Bash(Out-String)"
+      "Bash(Out-String)",
+      "Bash(Select-Object FullName)"
     ]
   }
 }

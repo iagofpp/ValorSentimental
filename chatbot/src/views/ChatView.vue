@@ -248,9 +248,32 @@ function showSnack(text, color = "success") {
   snackbar.value = { show: true, text, color };
 }
 
-onMounted(() => {
-  userId.value   = localStorage.getItem("vs_user_id") || "";
-  username.value = localStorage.getItem("vs_username") || "";
+onMounted(async () => {
+  const storedUserId = localStorage.getItem("vs_user_id") || "";
+  const storedToken = localStorage.getItem("vs_token") || "";
+  const storedUsername = localStorage.getItem("vs_username") || "";
+
+  if (storedToken) {
+    try {
+      const res = await fetch("http://localhost:5000/auth/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: storedToken }),
+      });
+      if (res.ok) {
+        userId.value = storedUserId;
+        username.value = storedUsername;
+      } else {
+        localStorage.removeItem("vs_user_id");
+        localStorage.removeItem("vs_username");
+        localStorage.removeItem("vs_token");
+      }
+    } catch {
+      localStorage.removeItem("vs_user_id");
+      localStorage.removeItem("vs_username");
+      localStorage.removeItem("vs_token");
+    }
+  }
 });
 
 watch(estrategia, v => localStorage.setItem("vs_estrategia", v));
@@ -295,7 +318,7 @@ async function analyze() {
       recommendations:      data.recomendaciones       || [],
     });
   } catch {
-    messages.value.push({ type: "error", text: "Error al conectar con el backend." });
+    messages.value.push({ type: "error", text: "Error al conectar con el " });
   } finally {
     loading.value = false;
   }

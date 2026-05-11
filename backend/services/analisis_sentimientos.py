@@ -1,14 +1,9 @@
 """
-Este archivo contiene la logica del analisis de sentimientos de los textos introducidos por los usuarios
+Este archivo contiene la logica del analisis de sentimientos de los textos introducidos por los usuarios.
+Carga el modelo pysentimiento/robertuito-emotion-analysis localmente via transformers.
 """
 
-from transformers import pipeline
-
-"""
-Se tiene EMOTION:MAP para traducir emociones del español al ingles
-Se tiene NEGATIVE_EMOTIONS y POSITIVE_EMOTIONS para mapear emociones a valencia (positivo, negativo o neutro)
-"""
-from config import EMOTION_MAP, NEGATIVE_EMOTIONS, POSITIVE_EMOTIONS
+from config import EMOTION_MAP, NEGATIVE_EMOTIONS, POSITIVE_EMOTIONS, HF_EMOTION_MODEL
 
 
 AROUSAL_BY_MODEL_LABEL = {
@@ -58,36 +53,50 @@ def mapeo_emocion_valencia(emocion: str) -> str:
     return "neutro"
 
 
+_pipeline_emociones = None
+
+
 def crear_clasificador_emociones():
-    """
-    Funcion que crea y devuelve el modelo preentrenado de clasificacion de emociones de pysentimiento
-    """
-   
-    return pipeline(
-        "text-classification",
-        model="pysentimiento/robertuito-emotion-analysis",
-        top_k=None,
-        device=-1,
-    )
+    """Carga el pipeline de emociones de pysentimiento (se descarga la primera vez)."""
+    global _pipeline_emociones
+    if _pipeline_emociones is None:
+        try:
+            from transformers import pipeline
+            _pipeline_emociones = pipeline(
+                "text-classification",
+                model=HF_EMOTION_MODEL,
+                top_k=None,
+            )
+        except Exception as exc:
+            print(f"Aviso: no se pudo cargar el modelo de emociones ({exc}). Se usara neutral.")
+            _pipeline_emociones = None
+    return _pipeline_emociones
 
 
 def analizar_texto(modelo, texto: str) -> tuple[list[dict], str, str]:
     """
-    Funcion que analiza un texto dado con el modelo/clasificador de pysentimiento
+    Analiza un texto usando el pipeline local de transformers.
 
-    Args:
-        - modelo: El modelo de clasificacion de emociones ya cargado (pipeline de HuggingFace).
-        - texto: El texto que se desea analizar.    
     Returns:
-        - resultado: Lista de diccionarios con las emociones detectadas y sus scores, ordenada de mayor a menor score. Cada diccionario tiene la forma {"label": "alegria", "score": 0.85}.
-        - emocion_dominante: La emocion con mayor score, traducida al español (e.g. "alegria", "tristeza", etc.)
-        - valencia: La valencia de la emocion dominante, que puede ser "positivo", "negativo" o "neutro".
+        - resultado: lista de {"label": ..., "score": ...} ordenada de mayor a menor.
+        - emocion_dominante: emocion con mayor score en español.
+        - valencia: "positivo", "negativo" o "neutro".
     """
-    # Ordena por score para devolver la emocion dominante en la primera posicion.
-    resultado = sorted(modelo(texto)[0], key=lambda x: x["score"], reverse=True)
-    dominant_model = resultado[0]["label"] if resultado else "others" # Si no se detecta ninguna usa others como neutral.
-    dominant_es = EMOTION_MAP.get(dominant_model, "neutral") # Si no se encuentra en el mapeo, se asume neutral.
-    dominant_valence = mapeo_emocion_valencia(dominant_es) # Mapea la emocion dominante a su valencia. Si es positivo, negativo o neutro.
+    clf = modelo if modelo is not None else crear_clasificador_emociones()
+
+    try:
+        if clf is not None:
+            raw = clf(texto)[0]
+            resultado = sorted(raw, key=lambda x: x["score"], reverse=True)
+        else:
+            resultado = [{"label": "others", "score": 1.0}]
+    except Exception as exc:
+        print(f"Aviso: fallo analisis de emociones ({exc}). Se usa neutral.")
+        resultado = [{"label": "others", "score": 1.0}]
+
+    dominant_model = resultado[0]["label"] if resultado else "others"
+    dominant_es = EMOTION_MAP.get(dominant_model, "neutral")
+    dominant_valence = mapeo_emocion_valencia(dominant_es)
     return resultado, dominant_es, dominant_valence
 
 def estimar_arousal_emocion_es(emocion_es: str) -> float:

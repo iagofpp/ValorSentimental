@@ -1,6 +1,6 @@
 """
 Este archivo contiene rutas, constantes y configuracion como modelos pre-cargados
-que se utilizan en varias partes del backend.
+que se utilizan en varias partes del 
 """
 
 import os
@@ -31,9 +31,14 @@ EMOTION_MAP = {
 POSITIVE_EMOTIONS = {"alegria", "sorpresa", "neutral"}
 NEGATIVE_EMOTIONS = {"tristeza", "ira", "miedo", "asco"}
 
-# Nombre del modelo de Ollama que se utilizara para generar texto del chatbot.
-TEXT_MODEL_NAME = "llama3.2"
-OLLAMA_URL = "http://localhost:11434/api/generate"
+# HuggingFace — token en https://huggingface.co/settings/tokens
+HF_TOKEN = os.getenv("HF_TOKEN", "")
+# Modelo de emociones: cargado localmente via transformers (no usa Inference API)
+HF_EMOTION_MODEL = "pysentimiento/robertuito-emotion-analysis"
+# Modelo de texto: usa el nuevo router de HuggingFace Inference Providers
+HF_TEXT_MODEL = "meta-llama/Llama-3.2-3B-Instruct"
+HF_INFERENCE_URL = "https://router.huggingface.co/hf-inference/models"
+
 # Valoracion minima para considerar que al usuario le gusto la pelicula.
 LIKE_THRESHOLD = 4.0
 # Prior de suavizado para score global (evita sesgo por pocas valoraciones).

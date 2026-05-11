@@ -1,94 +1,117 @@
-from db import obtener_conexion_bd
-from models import Usuario
 import uuid
-import datetime
+from datetime import datetime, timezone
+
+from werkzeug.security import check_password_hash, generate_password_hash
+
+from conexion_bd import ConexionBD
+from modelos import Usuario
+
 
 class UsuarioDao:
     def __init__(self):
-        self.obtener_conexion = obtener_conexion_bd()
+        self._bd = ConexionBD.instancia()
 
-    # Crea usuario
-    def registrar(self, nombre: str, contraseña: str):
+    def obtener_conexion(self):
+        return self._bd.obtener_conexion()
+
+    def registrar(self, nombre: str, contraseña: str) -> Usuario | None:
         user_id = str(uuid.uuid4())
         token = str(uuid.uuid4())
-
+        created_at = datetime.now(timezone.utc).isoformat()
         try:
-            con = self.obtener_conexion()
-            usuario = con.execute(
-                """INSERT INTO usuarios (id, username , password_hash, session_token, created_at)
-                   VALUES (?, ?, ?, ?, ?, ?)""",
-                (user_id, nombre, hashear(contraseña), token, datetime.now().isoformat()),
-            )
-            con.commit()
-            
-            return Usuario(user_id, nombre, token)
+            with self.obtener_conexion() as con:
+                con.execute(
+                    """INSERT INTO Usuarios (id, username, email, password_hash, session_token, created_at)
+                       VALUES (?, ?, ?, ?, ?, ?)""",
+                    (user_id, nombre, "", generate_password_hash(contraseña), token, created_at),
+                )
+                con.commit()
+            return Usuario(id=user_id, username=nombre, token=token)
         except Exception:
             return None
-        
-    # Inicia sesion
-    def login(self, nombre: str, contraseña: str):
-        con = self.obtener_conexion()
-        usuario = con.execute(
-            "SELECT id, username, password_hash FROM usuarios WHERE username = ?",
-                (nombre),
+
+    def login(self, nombre: str, contraseña: str) -> Usuario | None:
+        with self.obtener_conexion() as con:
+            row = con.execute(
+                "SELECT id, username, password_hash FROM Usuarios WHERE username = ?",
+                (nombre,),
             ).fetchone()
-        if not usuario or not comprobar_contraseña(usuario["password_hash", contraseña]):
+        if not row or not check_password_hash(row["password_hash"], contraseña):
             return None
-        token = str(uuid.uiid4())
-        con = self.obtener_conexion()
-        con.execute("UPDATE Usuarios SET session_token = ? where id = ?",
-                    (token, usuario["id"]))
-        con.commit()
-        return Usuario(id = usuario["id"], nombre = usuario["username"], token = token)
-    
-    # Obtener por username
-    def obtener_por_nombre(self, nombre: str):
-        con = self.obtener_conexion()
-        usuario = con.execute(
-            "SELECT id, username FROM usuarios WHERE username = ?",
-            (nombre),
-        ).fetchone()
-        if not usuario: return None
+        token = str(uuid.uuid4())
+        with self.obtener_conexion() as con:
+            con.execute(
+                "UPDATE Usuarios SET session_token = ? WHERE id = ?",
+                (token, row["id"]),
+            )
+            con.commit()
+        return Usuario(id=row["id"], username=row["username"], token=token)
 
-        return Usuario(usuario["id"], usuario["name"], usuario["token"])
-    
-    # Obtener por token
-    def obtener_por_token(self, token:str):
-        con = self.obtener_conexion()
-        usuario = con.execute(
-            "SELECT id, username FROM usuarios WHERE token = ?",
-            (token),
-        ).fetchone()
-        if not usuario: return None
+    def obtener_por_id(self, user_id: str) -> Usuario | None:
+        with self.obtener_conexion() as con:
+            row = con.execute(
+                "SELECT id, username, session_token FROM Usuarios WHERE id = ?",
+                (user_id,),
+            ).fetchone()
+        if not row:
+            return None
+        return Usuario(id=row["id"], username=row["username"], token=row["session_token"] or "")
 
-        return Usuario(usuario["id"], usuario["name"], usuario["token"])
-    
-    def actualizar_token(self, user_id: str, token: str):
-        con = self.obtener_conexion()
-        con.execute(
-            "UPDATE Usuarios set session_token = ? where user_id = ?",
-            (token, user_id),
-        )
-        con.comit()
-        return Usuario()
-    
-    def actualizar_contraseña(self, user_id: str, contraseña_hash: str):
-        con = self.obtener_conexion()
-        con.execute(
-            "UPDATE Usuarios set password = ? where user_id = ?",
-            (contraseña_hash, user_id)
-        )
-        con.comit()
-        return Usuario()
-    
-    def eliminar(self, user_id: str):
-        con = self.obtener_conexion()
-        con.execute(
-            "DELETE from Usuarios where user_id = ?",
-            (user_id),
-        )
-        con.commit()
-        return 
+    def obtener_por_nombre(self, nombre: str) -> Usuario | None:
+        with self.obtener_conexion() as con:
+            row = con.execute(
+                "SELECT id, username, session_token FROM Usuarios WHERE username = ?",
+                (nombre,),
+            ).fetchone()
+        if not row:
+            return None
+        return Usuario(id=row["id"], username=row["username"], token=row["session_token"] or "")
 
+    def obtener_por_token(self, token: str) -> Usuario | None:
+        with self.obtener_conexion() as con:
+            row = con.execute(
+                "SELECT id, username, session_token FROM Usuarios WHERE session_token = ?",
+                (token,),
+            ).fetchone()
+        if not row:
+            return None
+        return Usuario(id=row["id"], username=row["username"], token=row["session_token"])
 
-        
+    def actualizar_token(self, user_id: str, token: str) -> bool:
+        try:
+            with self.obtener_conexion() as con:
+                con.execute("UPDATE Usuarios SET session_token = ? WHERE id = ?", (token, user_id))
+                con.commit()
+            return True
+        except Exception:
+            return False
+
+    def cerrar_sesion(self, token: str) -> bool:
+        try:
+            with self.obtener_conexion() as con:
+                con.execute("UPDATE Usuarios SET session_token = NULL WHERE session_token = ?", (token,))
+                con.commit()
+            return True
+        except Exception:
+            return False
+
+    def actualizar_contraseña(self, user_id: str, contraseña_nueva: str) -> bool:
+        try:
+            with self.obtener_conexion() as con:
+                con.execute(
+                    "UPDATE Usuarios SET password_hash = ? WHERE id = ?",
+                    (generate_password_hash(contraseña_nueva), user_id),
+                )
+                con.commit()
+            return True
+        except Exception:
+            return False
+
+    def eliminar(self, user_id: str) -> bool:
+        try:
+            with self.obtener_conexion() as con:
+                con.execute("DELETE FROM Usuarios WHERE id = ?", (user_id,))
+                con.commit()
+            return True
+        except Exception:
+            return False

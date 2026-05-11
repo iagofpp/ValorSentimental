@@ -1,30 +1,25 @@
 #!/usr/bin/env python3
-"""Limpia todos los datos de la base de datos SQLite del backend."""
+"""Limpia todos los datos de la base de datos SQLite del """
 
 from __future__ import annotations
 
 import argparse
 import sqlite3
-from pathlib import Path
 import sys
+from pathlib import Path
 
-CURRENT_DIR = Path(__file__).resolve().parent
-BACKEND_DIR = CURRENT_DIR.parent
-if str(BACKEND_DIR) not in sys.path:
-    sys.path.insert(0, str(BACKEND_DIR))
+BACKEND_DIR = Path(__file__).resolve().parent.parent
+ROOT_DIR = BACKEND_DIR.parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
 
+from base_datos import iniciar_historial_usuario
 from config import HISTORY_DB_PATH
-from db import iniciar_historial_usuario
 
 
-def _obtener_tablas_usuario(conn: sqlite3.Connection) -> list[str]:
+def _obtener_tablas(conn: sqlite3.Connection) -> list[str]:
     rows = conn.execute(
-        """
-        SELECT name
-        FROM sqlite_master
-        WHERE type = 'table' AND name NOT LIKE 'sqlite_%'
-        ORDER BY name
-        """
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
     ).fetchall()
     return [str(r[0]) for r in rows]
 
@@ -36,13 +31,14 @@ def limpiar_datos(db_path: Path) -> dict[str, int]:
     deleted_by_table: dict[str, int] = {}
     with sqlite3.connect(db_path) as conn:
         conn.execute("PRAGMA foreign_keys = OFF")
-        tables = _obtener_tablas_usuario(conn)
+        tables = _obtener_tablas(conn)
 
         for table_name in tables:
             cur = conn.execute(f"DELETE FROM {table_name}")
             deleted_by_table[table_name] = int(cur.rowcount or 0)
 
-        if "sqlite_sequence" in [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()]:
+        all_tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+        if "sqlite_sequence" in all_tables:
             conn.execute("DELETE FROM sqlite_sequence")
 
         conn.commit()
@@ -66,11 +62,11 @@ def main() -> int:
     total = sum(deleted_by_table.values())
     print(f"BD limpiada: {db_path}")
     for table_name, count in deleted_by_table.items():
-        print(f"- {table_name}: {count} filas eliminadas")
+        print(f"  {table_name}: {count} filas eliminadas")
     print(f"Total eliminado: {total} filas")
 
     iniciar_historial_usuario()
-    print("Esquema verificado (tablas e indices creados si no existian).")
+    print("Esquema verificado (tablas e índices recreados si faltaban).")
     return 0
 
 
