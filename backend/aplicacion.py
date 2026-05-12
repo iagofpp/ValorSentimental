@@ -20,7 +20,7 @@ from services.movielens_service import cargar_dataset_movies
 
 
 _poster_cache: dict[str, str | None] = {}
-_movies_index: dict[str, dict] = {}  # movieId -> row, built after dataset loads
+_movies_index: dict[str, dict] = {} 
 
 
 def _genero_pelicula(movie_id: str) -> str | None:

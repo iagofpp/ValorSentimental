@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Crea la base de datos SQLite con todas las tablas e índices del esquema BCNF."""
 
 from __future__ import annotations
 

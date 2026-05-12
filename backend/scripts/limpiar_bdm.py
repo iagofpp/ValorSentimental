@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Limpia todos los datos de la base de datos SQLite del """
 
 from __future__ import annotations
 

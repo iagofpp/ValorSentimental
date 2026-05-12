@@ -4,7 +4,6 @@ from do import Emocion
 
 @dataclass(frozen=True)
 class EmocionVO:
-    """Vista plana de una Emocion para transferir entre capas."""
     id: int
     emocion: str
     valencia: str
@@ -23,7 +22,6 @@ class EmocionVO:
 
 @dataclass(frozen=True)
 class PeliculaVistaVO:
-    """Vista plana de Historial + Pelicula para serializar a JSON."""
     id: int
     user_id: str
     movie_id: str

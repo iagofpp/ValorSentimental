@@ -1,26 +1,9 @@
-"""
-Gestión de creación de tablas de la BD SQLite.
-
-Esquema normalizado en BCNF:
-  Usuarios              — datos de autenticación
-  Peliculas             — catálogo de películas vistas (sin duplicados por usuario)
-  Emociones             — registro de eventos emocionales detectados
-  Historial_Peliculas   — qué usuario vio qué película, cuándo y con qué emoción
-  Ciclo_Recomendacion   — ciclo pre/post recomendación vinculado a una película
-"""
-
 from conexion_bd import ConexionBD
-
 
 def iniciar_historial_usuario() -> None:
     with ConexionBD.instancia().obtener_conexion() as conn:
         conn.execute("PRAGMA foreign_keys = ON")
 
-        # ------------------------------------------------------------------ #
-        # Usuarios                                                             #
-        # PK: id (UUID)                                                        #
-        # FDs: id → todos los atributos                                        #
-        # ------------------------------------------------------------------ #
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS Usuarios (
@@ -33,13 +16,6 @@ def iniciar_historial_usuario() -> None:
             """
         )
 
-        # ------------------------------------------------------------------ #
-        # Peliculas                                                            #
-        # PK: id (IMDb/OMDB id)                                               #
-        # FDs: id → titulo, genero                                             #
-        # Entidad independiente — los datos de la película no dependen        #
-        # del usuario ni de la sesión.                                        #
-        # ------------------------------------------------------------------ #
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS Peliculas (
@@ -50,12 +26,6 @@ def iniciar_historial_usuario() -> None:
             """
         )
 
-        # ------------------------------------------------------------------ #
-        # Emociones                                                            #
-        # PK: id (AUTOINCREMENT)                                               #
-        # FDs: id → user_id, texto_analizado, emocion, valencia, analizado_en #
-        # user_id es FK → Usuarios.id                                         #
-        # ------------------------------------------------------------------ #
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS Emociones (
@@ -76,15 +46,6 @@ def iniciar_historial_usuario() -> None:
             """
         )
 
-        # ------------------------------------------------------------------ #
-        # Historial_Peliculas                                                  #
-        # PK: id (AUTOINCREMENT)                                               #
-        # FDs: id → user_id, pelicula_id, emocion_id, valoracion,             #
-        #           texto_sesion, visto_en                                     #
-        # FKs: user_id → Usuarios.id                                          #
-        #      pelicula_id → Peliculas.id                                      #
-        #      emocion_id → Emociones.id (emoción detectada al ver la peli)   #
-        # ------------------------------------------------------------------ #
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS Historial_Peliculas (
@@ -108,16 +69,6 @@ def iniciar_historial_usuario() -> None:
             """
         )
 
-        # ------------------------------------------------------------------ #
-        # Ciclo_Recomendacion                                                  #
-        # PK: id (AUTOINCREMENT)                                               #
-        # FDs: id → user_id, emocion_pre_id, estrategia, creado_en,           #
-        #           pelicula_id, emocion_post_id                               #
-        # FKs: user_id → Usuarios.id                                          #
-        #      emocion_pre_id  → Emociones.id                                  #
-        #      emocion_post_id → Emociones.id                                  #
-        #      pelicula_id     → Peliculas.id                                  #
-        # ------------------------------------------------------------------ #
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS Ciclo_Recomendacion (
