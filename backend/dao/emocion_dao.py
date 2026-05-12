@@ -1,6 +1,5 @@
 from conexion_bd import ConexionBD
-from modelos import Emocion
-
+from do import Emocion
 
 class EmocionDAO:
     def __init__(self):

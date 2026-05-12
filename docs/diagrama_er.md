@@ -1,13 +1,8 @@
-# Diagrama Entidad-Relación — ValorSentimental
-
-Esquema normalizado en **BCNF (Boyce-Codd Normal Form)**.
-
 ```mermaid
 erDiagram
     Usuarios {
         TEXT id PK
         TEXT username UK "NOT NULL"
-        TEXT email
         TEXT password_hash "NOT NULL"
         TEXT session_token
         TEXT created_at "NOT NULL"
@@ -16,9 +11,7 @@ erDiagram
     Peliculas {
         TEXT id PK "IMDb/OMDB id"
         TEXT titulo "NOT NULL"
-        TEXT anio
         TEXT genero
-        TEXT poster_url
     }
 
     Emociones {
@@ -44,20 +37,21 @@ erDiagram
         INTEGER id PK
         TEXT user_id FK
         INTEGER emocion_pre_id FK "NOT NULL"
+        INTEGER emocion_post_id FK "nullable"
+        TEXT pelicula_id FK "nullable"
         INTEGER estrategia "NOT NULL"
         TEXT creado_en "NOT NULL"
-        TEXT pelicula_id FK "nullable"
-        INTEGER emocion_post_id FK "nullable"
     }
 
-    Usuarios ||--o{ Emociones            : "registra"
-    Usuarios ||--o{ Historial_Peliculas  : "visualiza"
-    Usuarios ||--o{ Ciclo_Recomendacion  : "inicia"
+    Usuarios ||--o{ Emociones : "registra"
+    Usuarios ||--o{ Historial_Peliculas : "visualiza"
+    Usuarios ||--o{ Ciclo_Recomendacion : "inicia"
+    
     Peliculas ||--o{ Historial_Peliculas : "aparece en"
     Peliculas ||--o{ Ciclo_Recomendacion : "recomendada en"
-    Emociones ||--o{ Historial_Peliculas : "emocion_id (al ver)"
-    Emociones ||--o{ Ciclo_Recomendacion : "emocion_pre_id"
-    Emociones ||--o{ Ciclo_Recomendacion : "emocion_post_id"
+    
+    Emociones ||--o{ Historial_Peliculas : "asociada a visionado"
+    Emociones ||--o{ Ciclo_Recomendacion : "estado inicial/final"
 ```
 
 ## Justificación BCNF

@@ -7,6 +7,8 @@ python-dotenv==1.0.0
 # Modelo de emociones local (robertuito)
 transformers>=4.40.0
 torch>=2.1.0
+
+#Seguridad
 werkzeug>=2.3.0
 
 # Usadas en los Jupyter Notebooks

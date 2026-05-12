@@ -4,11 +4,8 @@ Combina calidad global (suavizado bayesiano), similitud de generos y preferencia
 Adapta la estrategia segun el estado emocional usando el patron Strategy con EstrategiaFactory.
 """
 
-import csv
-
-from config import ROOT_DIR
 from dao.historial_dao import HistorialDAO
-from modelos import ContextoEmocional
+from modelos_servicios import ContextoEmocional
 from services.estrategias_recomendacion import EstrategiaFactory
 from services.calculos import construir_perfil_usuario, recomendar_calidad_aleatoria
 
@@ -18,99 +15,6 @@ _historial_dao = HistorialDAO()
 def obtener_historial_usuario(user_id: str, limit: int = 200) -> list[dict]:
     entradas = _historial_dao.obtener_por_usuario(user_id, limit=limit)
     return [{"movie_id": h.pelicula_id, "user_rating": h.valoracion} for h in entradas]
-
-
-# ---------------------------------------------------------------------------
-# Carga de datos
-# ---------------------------------------------------------------------------
-
-def _cargar_estadisticas_ratings() -> tuple[dict[str, tuple[float, int]], float]:
-    ratings_path = ROOT_DIR / "data" / "ml-latest" / "ratings.csv"
-    if not ratings_path.exists():
-        return {}, 0.0
-
-    movie_sum_count: dict[str, list[float | int]] = {}
-    total_sum = 0.0
-    total_count = 0
-
-    with open(ratings_path, "r", encoding="utf-8", newline="") as f:
-        for row in csv.DictReader(f):
-            movie_id = str(row.get("movieId", "")).strip()
-            if not movie_id:
-                continue
-            try:
-                rating = float(row.get("rating", 0) or 0)
-            except (TypeError, ValueError):
-                continue
-            if movie_id not in movie_sum_count:
-                movie_sum_count[movie_id] = [0.0, 0]
-            movie_sum_count[movie_id][0] += rating
-            movie_sum_count[movie_id][1] += 1
-            total_sum += rating
-            total_count += 1
-
-    stats: dict[str, tuple[float, int]] = {
-        mid: (s / c, int(c))
-        for mid, (s, c) in movie_sum_count.items()
-        if c
-    }
-    global_mean = (total_sum / total_count) if total_count else 0.0
-    return stats, global_mean
-
-
-def _cargar_links() -> dict[str, str]:
-    """Returns {movieId: imdbId} from links.csv (tries full dataset first, then small)."""
-    candidates = [
-        ROOT_DIR / "data" / "ml-latest" / "links.csv",
-        ROOT_DIR / "notebooks" / "data" / "raw" / "ml-latest-small" / "links.csv",
-    ]
-    for path in candidates:
-        if path.exists():
-            with open(path, "r", encoding="utf-8", newline="") as f:
-                return {
-                    str(row.get("movieId", "")).strip(): str(row.get("imdbId", "")).strip()
-                    for row in csv.DictReader(f)
-                    if str(row.get("imdbId", "")).strip()
-                }
-    return {}
-
-
-def cargar_dataset_movies() -> tuple[list[dict], float]:
-    rating_stats, global_mean = _cargar_estadisticas_ratings()
-    links = _cargar_links()
-    path = ROOT_DIR / "data" / "ml-latest" / "movies.csv"
-
-    if path.exists():
-        with open(path, "r", encoding="utf-8", newline="") as f:
-            rows = list(csv.DictReader(f))
-
-        for row in rows:
-            movie_id = str(row.get("movieId", "")).strip()
-            mean, count = rating_stats.get(movie_id, (0.0, 0))
-            row["rating_count"] = int(count)
-            row["rating_mean"] = float(mean)
-            row["imdb_id"] = links.get(movie_id, "")
-
-        return rows, global_mean
-
-    fallback_path = ROOT_DIR / "data" / "procesado" / "peliculas_100_emociones.csv"
-    if fallback_path.exists():
-        with open(fallback_path, "r", encoding="utf-8", newline="") as f:
-            rows = list(csv.DictReader(f))
-        for row in rows:
-            movie_id = str(row.get("movieId", "")).strip()
-            row["imdb_id"] = links.get(movie_id, "")
-        total_w = sum(float(r.get("rating_mean", 0) or 0) * int(r.get("rating_count", 0) or 0) for r in rows)
-        total_n = sum(int(r.get("rating_count", 0) or 0) for r in rows)
-        fallback_mean = (total_w / total_n) if total_n else 3.5
-        return rows, fallback_mean
-
-    return [], global_mean
-
-
-# ---------------------------------------------------------------------------
-# Punto de entrada principal
-# ---------------------------------------------------------------------------
 
 def recomendar_peliculas(
     contexto: ContextoEmocional,

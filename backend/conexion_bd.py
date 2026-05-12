@@ -2,10 +2,7 @@ import sqlite3
 
 from config import HISTORY_DB_PATH
 
-
 class ConexionBD:
-    """Singleton clásico que centraliza el acceso a la conexión SQLite."""
-
     _instancia: "ConexionBD | None" = None
 
     def __new__(cls) -> "ConexionBD":

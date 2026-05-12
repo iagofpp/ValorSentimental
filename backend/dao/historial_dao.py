@@ -1,6 +1,6 @@
 from conexion_bd import ConexionBD
-from modelos import HistorialPelicula, PeliculaVistaVO
-
+from do import HistorialPelicula
+from vo import PeliculaVistaVO
 
 class HistorialDAO:
     def __init__(self):

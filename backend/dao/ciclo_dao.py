@@ -1,6 +1,5 @@
 from conexion_bd import ConexionBD
-from modelos import CicloRecomendacion
-
+from do import CicloRecomendacion
 
 class CicloDAO:
     def __init__(self):

@@ -10,7 +10,8 @@ from dao.ciclo_dao import CicloDAO
 from dao.emocion_dao import EmocionDAO
 from dao.historial_dao import HistorialDAO
 from dao.pelicula_dao import PeliculaDAO
-from modelos import ContextoEmocional, EmocionVO, ResultadoAnalisis
+from modelos_servicios import ContextoEmocional, ResultadoAnalisis
+from vo import EmocionVO
 from services.chatbot import generar_texto_chatbot
 from services.analisis_sentimientos import (
     analizar_texto,

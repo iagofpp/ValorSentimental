@@ -4,8 +4,7 @@ from datetime import datetime, timezone
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from conexion_bd import ConexionBD
-from modelos import Usuario
-
+from do import Usuario
 
 class UsuarioDao:
     def __init__(self):
@@ -21,9 +20,9 @@ class UsuarioDao:
         try:
             with self.obtener_conexion() as con:
                 con.execute(
-                    """INSERT INTO Usuarios (id, username, email, password_hash, session_token, created_at)
-                       VALUES (?, ?, ?, ?, ?, ?)""",
-                    (user_id, nombre, "", generate_password_hash(contraseña), token, created_at),
+                    """INSERT INTO Usuarios (id, username, password_hash, session_token, created_at)
+                       VALUES (?, ?, ?, ?, ?)""",
+                    (user_id, nombre, generate_password_hash(contraseña), token, created_at),
                 )
                 con.commit()
             return Usuario(id=user_id, username=nombre, token=token)

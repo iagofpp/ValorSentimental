@@ -7,7 +7,7 @@ from tempfile import NamedTemporaryFile
 from urllib.request import urlretrieve
 from zipfile import ZipFile
 
-MOVIELENS_LARGE_URL = "https://files.grouplens.org/datasets/movielens/ml-latest.zip"
+MOVIELENS_SMALL_URL = "https://files.grouplens.org/datasets/movielens/ml-latest-small.zip"
 
 
 def download_zip(url: str, destination: Path) -> None:
@@ -41,16 +41,16 @@ def extract_csv_files(zip_path: Path, output_dir: Path) -> list[Path]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Descarga y extrae los CSV de MovieLens (version grande: ml-latest)."
+        description="Descarga y extrae los CSV de MovieLens (version pequeña: ml-latest-small)."
     )
     parser.add_argument(
         "--url",
-        default=MOVIELENS_LARGE_URL,
+        default=MOVIELENS_SMALL_URL,
         help="URL del dataset ZIP de MovieLens.",
     )
     parser.add_argument(
         "--output",
-        default=str(Path(__file__).resolve().parent / "ml-latest"),
+        default=str(Path(__file__).resolve().parent / "ml-latest-small"),
         help="Directorio donde se guardaran los CSV extraidos.",
     )
     parser.add_argument(

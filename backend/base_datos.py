@@ -26,7 +26,6 @@ def iniciar_historial_usuario() -> None:
             CREATE TABLE IF NOT EXISTS Usuarios (
                 id            TEXT PRIMARY KEY,
                 username      TEXT UNIQUE NOT NULL,
-                email         TEXT,
                 password_hash TEXT NOT NULL,
                 session_token TEXT,
                 created_at    TEXT NOT NULL
@@ -37,18 +36,16 @@ def iniciar_historial_usuario() -> None:
         # ------------------------------------------------------------------ #
         # Peliculas                                                            #
         # PK: id (IMDb/OMDB id)                                               #
-        # FDs: id → titulo, anio, genero, poster_url                          #
+        # FDs: id → titulo, genero                                             #
         # Entidad independiente — los datos de la película no dependen        #
         # del usuario ni de la sesión.                                        #
         # ------------------------------------------------------------------ #
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS Peliculas (
-                id         TEXT PRIMARY KEY,
-                titulo     TEXT NOT NULL,
-                anio       TEXT,
-                genero     TEXT,
-                poster_url TEXT
+                id     TEXT PRIMARY KEY,
+                titulo TEXT NOT NULL,
+                genero TEXT
             )
             """
         )

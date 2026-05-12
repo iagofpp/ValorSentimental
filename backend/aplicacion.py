@@ -1,8 +1,3 @@
-"""
-Configura y expone la app Flask como singleton.
-Las rutas son delegadores delgados: validan la entrada, llaman al servicio correspondiente y serializan la respuesta.
-"""
-
 import dataclasses
 import re
 from datetime import datetime, timezone
@@ -18,30 +13,22 @@ from dao.historial_dao import HistorialDAO
 from dao.pelicula_dao import PeliculaDAO
 from dao.usuario_dao import UsuarioDao
 from base_datos import iniciar_historial_usuario
-from modelos import PeliculaVistaVO
+from vo import PeliculaVistaVO
 from services.pipeline import AnalysisService
 from services.analisis_sentimientos import analizar_texto, crear_clasificador_emociones
-from services.recomendacion import cargar_dataset_movies
+from services.movielens_service import cargar_dataset_movies
 
 
 _poster_cache: dict[str, str | None] = {}
 _movies_index: dict[str, dict] = {}  # movieId -> row, built after dataset loads
 
 
-def _year_from_title(title: str) -> str | None:
-    m = re.search(r"\((\d{4})\)\s*$", title or "")
-    return m.group(1) if m else None
-
-
-def _meta_pelicula(movie_id: str) -> tuple[str | None, str | None]:
-    """Returns (anio, genero) from the in-memory dataset index."""
+def _genero_pelicula(movie_id: str) -> str | None:
     row = _movies_index.get(str(movie_id))
     if not row:
-        return None, None
+        return None
     genres_raw = str(row.get("genres", "") or "").strip()
-    genero = genres_raw if genres_raw and genres_raw != "(no genres listed)" else None
-    anio = _year_from_title(str(row.get("title", "") or ""))
-    return anio, genero
+    return genres_raw if genres_raw and genres_raw != "(no genres listed)" else None
 
 app = Flask(__name__)
 CORS(app)
@@ -197,8 +184,7 @@ def seguimiento_recomendacion():
     )
 
     if id_pelicula:
-        _anio, _genero = _meta_pelicula(id_pelicula)
-        _pelicula_dao.guardar_si_no_existe(id_pelicula, titulo_pelicula, anio=_anio, genero=_genero)
+        _pelicula_dao.guardar_si_no_existe(id_pelicula, titulo_pelicula, genero=_genero_pelicula(id_pelicula))
     if emocion_post_obj:
         _ciclo_dao.cerrar_ciclo(
             ciclo_id=cycle_id,
@@ -252,8 +238,7 @@ def guardar_visto():
         if rating_usuario < 1 or rating_usuario > 5:
             return jsonify({"error": "rating_usuario debe estar entre 1 y 5"}), 400
 
-    _anio, _genero = _meta_pelicula(id_pelicula)
-    _pelicula_dao.guardar_si_no_existe(id_pelicula, titulo_pelicula, anio=_anio, genero=_genero)
+    _pelicula_dao.guardar_si_no_existe(id_pelicula, titulo_pelicula, genero=_genero_pelicula(id_pelicula))
 
     emocion_id = None
     if emocion_str:
@@ -362,6 +347,123 @@ def obtener_transiciones():
     ]
     items.sort(key=lambda x: x["count"], reverse=True)
     return jsonify({"items": items[:limit], "count": len(items[:limit])})
+
+
+# ------------------------------------------------------------------
+# Catálogo de películas (búsqueda y populares para onboarding)
+# ------------------------------------------------------------------
+
+_PRIOR_COUNT = 50  # same as calculos.py
+
+def _puntuacion_bayesiana(row: dict, media_global: float) -> float:
+    count = int(row.get("rating_count") or 0)
+    mean = float(row.get("rating_mean") or 0.0)
+    return ((count * mean) + (_PRIOR_COUNT * media_global)) / (count + _PRIOR_COUNT)
+
+
+@app.route("/peliculas/populares", methods=["GET"])
+def peliculas_populares():
+    try:
+        limit = max(1, min(int(request.args.get("limit", 20)), 100))
+    except ValueError:
+        limit = 20
+
+    scored = [
+        {
+            "movie_id": str(r.get("movieId", "")).strip(),
+            "titulo": str(r.get("title", "")).strip(),
+            "genero": str(r.get("genres", "")).strip(),
+            "imdb_id": str(r.get("imdb_id", "")).strip(),
+            "rating_mean": round(float(r.get("rating_mean") or 0.0), 2),
+            "rating_count": int(r.get("rating_count") or 0),
+        }
+        for r in sorted(
+            _movies_df,
+            key=lambda r: _puntuacion_bayesiana(r, _media_rating_global),
+            reverse=True,
+        )[:limit]
+    ]
+    return jsonify({"items": scored, "count": len(scored)})
+
+
+@app.route("/peliculas/buscar", methods=["GET"])
+def buscar_peliculas():
+    q = str(request.args.get("q", "")).strip().lower()
+    if not q or len(q) < 2:
+        return jsonify({"error": "El parámetro q debe tener al menos 2 caracteres"}), 400
+    try:
+        limit = max(1, min(int(request.args.get("limit", 15)), 50))
+    except ValueError:
+        limit = 15
+
+    coincidencias = [
+        r for r in _movies_df
+        if q in str(r.get("title", "")).lower()
+    ]
+    coincidencias.sort(
+        key=lambda r: _puntuacion_bayesiana(r, _media_rating_global),
+        reverse=True,
+    )
+    items = [
+        {
+            "movie_id": str(r.get("movieId", "")).strip(),
+            "titulo": str(r.get("title", "")).strip(),
+            "genero": str(r.get("genres", "")).strip(),
+            "imdb_id": str(r.get("imdb_id", "")).strip(),
+            "rating_mean": round(float(r.get("rating_mean") or 0.0), 2),
+            "rating_count": int(r.get("rating_count") or 0),
+        }
+        for r in coincidencias[:limit]
+    ]
+    return jsonify({"items": items, "count": len(items)})
+
+
+@app.route("/onboarding/historial", methods=["POST"])
+def onboarding_historial():
+    """Guarda un lote de películas ya vistas durante el onboarding del registro."""
+    payload = request.json or {}
+    user_id = str(payload.get("user_id", "")).strip()
+    token = str(payload.get("token", "")).strip()
+    peliculas = payload.get("peliculas", [])
+
+    if not user_id or not token:
+        return jsonify({"error": "user_id y token son obligatorios"}), 400
+    if not _usuario_dao.obtener_por_token(token):
+        return jsonify({"error": "Token inválido"}), 401
+    if not isinstance(peliculas, list):
+        return jsonify({"error": "peliculas debe ser una lista"}), 400
+
+    from datetime import datetime, timezone
+    momento = datetime.now(timezone.utc).isoformat()
+    guardadas = 0
+
+    for peli in peliculas:
+        movie_id = str(peli.get("movie_id", "")).strip()
+        titulo = str(peli.get("titulo", "")).strip()
+        if not movie_id:
+            continue
+        genero = _genero_pelicula(movie_id) or str(peli.get("genero", "")).strip() or None
+        rating_raw = peli.get("valoracion")
+        valoracion = None
+        if rating_raw is not None:
+            try:
+                v = float(rating_raw)
+                valoracion = v if 1.0 <= v <= 5.0 else None
+            except (TypeError, ValueError):
+                pass
+        _pelicula_dao.guardar_si_no_existe(movie_id, titulo, genero=genero)
+        entrada = _historial_dao.añadir_pelicula(
+            user_id=user_id,
+            pelicula_id=movie_id,
+            emocion_id=None,
+            valoracion=valoracion,
+            texto=None,
+            tiempo=momento,
+        )
+        if entrada:
+            guardadas += 1
+
+    return jsonify({"ok": True, "guardadas": guardadas}), 201
 
 
 # ------------------------------------------------------------------

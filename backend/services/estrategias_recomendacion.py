@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 
 from config import POSITIVE_EMOTIONS
-from modelos import ContextoEmocional, PerfilUsuario
+from modelos_servicios import ContextoEmocional, PerfilUsuario
 from services.calculos import (
     calcular_pertenencia_zona_confort,
     grado_confort_vector,
