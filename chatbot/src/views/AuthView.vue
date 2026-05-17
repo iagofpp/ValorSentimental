@@ -231,6 +231,7 @@
 <script setup>
 import { ref, onMounted } from "vue";
 import { useRouter } from "vue-router";
+import API_BASE_URL from "../config.js";
 
 const router = useRouter();
 const activeTab = ref("login");
@@ -268,7 +269,7 @@ async function submitLogin() {
   }
   loginLoading.value = true;
   try {
-    const res = await fetch("http://localhost:5000/auth/login", {
+    const res = await fetch(`${API_BASE_URL}/auth/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ username: loginForm.value.username, password: loginForm.value.password }),
@@ -302,7 +303,7 @@ async function submitRegister() {
   }
   registerLoading.value = true;
   try {
-    const res = await fetch("http://localhost:5000/auth/register", {
+    const res = await fetch(`${API_BASE_URL}/auth/register`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ username: registerForm.value.username, password: registerForm.value.password }),
@@ -326,7 +327,7 @@ async function submitRegister() {
 
 async function cargarPopulares() {
   try {
-    const res = await fetch("http://localhost:5000/peliculas/populares?limit=20");
+    const res = await fetch(`${API_BASE_URL}/peliculas/populares?limit=20`);
     if (res.ok) {
       const data = await res.json();
       popularMovies.value = data.items || [];
@@ -345,7 +346,7 @@ function onSearchInput() {
   searchTimer = setTimeout(async () => {
     try {
       const q = encodeURIComponent(searchQuery.value.trim());
-      const res = await fetch(`http://localhost:5000/peliculas/buscar?q=${q}&limit=15`);
+      const res = await fetch(`${API_BASE_URL}/peliculas/buscar?q=${q}&limit=15`);
       if (res.ok) {
         const data = await res.json();
         searchResults.value = data.items || [];
@@ -389,7 +390,7 @@ async function finalizarOnboarding() {
   }
   onboardingLoading.value = true;
   try {
-    await fetch("http://localhost:5000/onboarding/historial", {
+    await fetch(`${API_BASE_URL}/onboarding/historial`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({

@@ -6,10 +6,7 @@ Desacopla la logica de negocio de las rutas Flask.
 from datetime import datetime, timezone
 
 from config import POSITIVE_EMOTIONS
-from dao.ciclo_dao import CicloDAO
-from dao.emocion_dao import EmocionDAO
-from dao.historial_dao import HistorialDAO
-from dao.pelicula_dao import PeliculaDAO
+from dao.dao_facade import DAOFacade
 from modelos_servicios import ContextoEmocional, ResultadoAnalisis
 from vo import EmocionVO
 from services.chatbot import generar_texto_chatbot
@@ -27,23 +24,20 @@ class AnalysisService:
         self._modelo = modelo
         self._movies_df = movies_df
         self._media_global_ratings = media_global_ratings
-        self._emocion_dao = EmocionDAO()
-        self._ciclo_dao = CicloDAO()
-        self._historial_dao = HistorialDAO()
-        self._pelicula_dao = PeliculaDAO()
+        self._dao = DAOFacade.obtener_instancia()
 
     def analizar(self, texto: str, user_id: str, estrategia: str) -> ResultadoAnalisis:
         momento_analisis = datetime.now(timezone.utc).isoformat()
 
         # Emoción previa antes de registrar la actual
-        emocion_previa_obj = self._emocion_dao.obtener_ultima(user_id)
+        emocion_previa_obj = self._dao.emocion.obtener_ultima(user_id)
         emocion_previa_vo = EmocionVO.desde(emocion_previa_obj) if emocion_previa_obj else None
 
         resultado, emocion_dominante, valencia_dominante = analizar_texto(self._modelo, texto)
         arousal_actual = calculo_arousal(resultado)
         valencia_continua = calcular_valencia_continua(resultado)
 
-        historial_eventos = self._emocion_dao.obtener_por_usuario(user_id=user_id, limit=200)
+        historial_eventos = self._dao.emocion.obtener_por_usuario(user_id=user_id, limit=200)
         historico_arousal = [
             estimar_arousal_emocion_es(e.emocion)
             for e in historial_eventos
@@ -70,7 +64,7 @@ class AnalysisService:
         modo_recomendacion = "diferente" if emocion_dominante in POSITIVE_EMOTIONS else "similar"
 
         # Registrar emoción actual
-        emocion_actual = self._emocion_dao.añadir(
+        emocion_actual = self._dao.emocion.añadir(
             user_id=user_id,
             texto=texto,
             emocion=emocion_dominante,
@@ -81,7 +75,7 @@ class AnalysisService:
         # Crear ciclo vinculado a la emoción recién registrada
         cycle_id = None
         if emocion_actual:
-            ciclo = self._ciclo_dao.crear(
+            ciclo = self._dao.ciclo.crear(
                 user_id=user_id,
                 emocion_pre_id=emocion_actual.id,
                 estrategia=modo_recomendacion,
@@ -92,13 +86,13 @@ class AnalysisService:
         # Película vista entre la emoción previa y la actual
         pelicula_transicion = None
         if emocion_previa_vo:
-            hp = self._historial_dao.obtener_entre_fechas(
+            hp = self._dao.historial.obtener_entre_fechas(
                 user_id=user_id,
                 inicio=emocion_previa_vo.analizado_en,
                 fin=momento_analisis,
             )
             if hp:
-                peli = self._pelicula_dao.obtener_por_id(hp[0].pelicula_id)
+                peli = self._dao.pelicula.obtener_por_id(hp[0].pelicula_id)
                 if peli:
                     pelicula_transicion = {
                         "movie_id": peli.id,

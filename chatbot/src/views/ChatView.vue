@@ -220,6 +220,7 @@ import { computed, onMounted, ref, watch } from "vue";
 import AppHero from "../components/AppHero.vue";
 import MessageFeed from "../components/MessageFeed.vue";
 import { emotionInfoBySpanish } from "../constants/emotions";
+import API_BASE_URL from "../config.js";
 
 const messages    = ref([]);
 const input       = ref("");
@@ -255,7 +256,7 @@ onMounted(async () => {
 
   if (storedToken) {
     try {
-      const res = await fetch("http://localhost:5000/auth/verify", {
+      const res = await fetch(`${API_BASE_URL}/auth/verify`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ token: storedToken }),
@@ -281,7 +282,7 @@ watch(estrategia, v => localStorage.setItem("vs_estrategia", v));
 watch(userId, async id => {
   if (!id) return;
   try {
-    const res  = await fetch(`http://localhost:5000/historial?user_id=${encodeURIComponent(id)}&limit=20`);
+    const res  = await fetch(`${API_BASE_URL}/historial?user_id=${encodeURIComponent(id)}&limit=20`);
     const data = await res.json();
     history.value = data.items || [];
   } catch { history.value = []; }
@@ -294,7 +295,7 @@ async function analyze() {
   input.value  = "";
   loading.value = true;
   try {
-    const res  = await fetch("http://localhost:5000/analizar", {
+    const res  = await fetch(`${API_BASE_URL}/analizar`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ texto: text, user_id: userId.value, estrategia: estrategia.value }),
@@ -342,7 +343,7 @@ async function submitRating() {
   ratingDialog.value.open = false;
   pendingViewOp.value     = null;
   try {
-    const res = await fetch("http://localhost:5000/historial/visto", {
+    const res = await fetch(`${API_BASE_URL}/historial/visto`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -375,7 +376,7 @@ async function submitPost() {
   postDialog.value.open = false;
   if (!text.trim() || !cycleId) return;
   try {
-    const res = await fetch("http://localhost:5000/recomendacion/seguimiento", {
+    const res = await fetch(`${API_BASE_URL}/recomendacion/seguimiento`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -396,7 +397,7 @@ async function submitPost() {
 async function confirmClearHistory() {
   clearHistoryLoading.value = true;
   try {
-    const res = await fetch("http://localhost:5000/historial", {
+    const res = await fetch(`${API_BASE_URL}/historial`, {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ user_id: userId.value }),

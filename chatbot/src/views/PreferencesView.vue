@@ -102,6 +102,7 @@
 import { computed, ref } from "vue";
 import { useRouter }      from "vue-router";
 import { useTheme }       from "vuetify";
+import API_BASE_URL from "../config.js";
 
 const router = useRouter();
 const theme  = useTheme();
@@ -134,7 +135,7 @@ async function changePassword() {
   }
   pwdLoading.value = true;
   try {
-    const res  = await fetch("http://localhost:5000/auth/password", {
+    const res  = await fetch(`${API_BASE_URL}/auth/password`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({

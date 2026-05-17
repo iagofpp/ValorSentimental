@@ -7,6 +7,4 @@ classDiagram
         +instancia() ConexionBD
         +obtener_conexion() Connection
     }
-
-    note for ConexionBD "Singleton clásico que garantiza una única instancia de conexión a la base de datos SQLite"
 ``` 

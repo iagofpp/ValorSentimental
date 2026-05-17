@@ -215,6 +215,7 @@ import { computed, nextTick, reactive, ref, watch } from "vue";
 import { useTheme } from "vuetify";
 import { dominantEmotionInfo, emotionInfo } from "../constants/emotions";
 import MessageComposer from "./MessageComposer.vue";
+import API_BASE_URL from "../config.js";
 
 const props = defineProps({
   messages:        { type: Array,   default: () => [] },
@@ -236,7 +237,7 @@ async function loadPoster(imdbId) {
   if (!imdbId || key in posters) return;
   posters[key] = null;
   try {
-    const res  = await fetch(`http://localhost:5000/poster/${key}`);
+    const res  = await fetch(`${API_BASE_URL}/poster/${key}`);
     const data = await res.json();
     posters[key] = data.poster_url || null;
   } catch { /* keep null */ }

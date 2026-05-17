@@ -90,6 +90,7 @@
 import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 import { useTheme } from "vuetify";
+import API_BASE_URL from "../config.js";
 
 defineProps({
   username:     { type: String, default: "" },
@@ -111,7 +112,7 @@ function toggleTheme() {
 async function logout() {
   const token = localStorage.getItem("vs_token") || "";
   try {
-    await fetch("http://localhost:5000/auth/logout", {
+    await fetch(`${API_BASE_URL}/auth/logout`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ token }),
@@ -125,7 +126,7 @@ async function confirmDelete() {
   deleteLoading.value = true;
   const token = localStorage.getItem("vs_token") || "";
   try {
-    await fetch("http://localhost:5000/auth/account", {
+    await fetch(`${API_BASE_URL}/auth/account`, {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ token }),

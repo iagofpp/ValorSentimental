@@ -4,16 +4,16 @@ Combina calidad global (suavizado bayesiano), similitud de generos y preferencia
 Adapta la estrategia segun el estado emocional usando el patron Strategy con EstrategiaFactory.
 """
 
-from dao.historial_dao import HistorialDAO
+from dao.dao_facade import DAOFacade
 from modelos_servicios import ContextoEmocional
 from services.estrategias_recomendacion import EstrategiaFactory
 from services.calculos import construir_perfil_usuario, recomendar_calidad_aleatoria
 
-_historial_dao = HistorialDAO()
+_dao = DAOFacade.obtener_instancia()
 
 
 def obtener_historial_usuario(user_id: str, limit: int = 200) -> list[dict]:
-    entradas = _historial_dao.obtener_por_usuario(user_id, limit=limit)
+    entradas = _dao.historial.obtener_por_usuario(user_id, limit=limit)
     return [{"movie_id": h.pelicula_id, "user_rating": h.valoracion} for h in entradas]
 
 def recomendar_peliculas(

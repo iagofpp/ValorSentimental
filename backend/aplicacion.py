@@ -7,11 +7,7 @@ from flask import Flask, jsonify, request
 from flask_cors import CORS
 
 from config import OMDB_API_KEY
-from dao.ciclo_dao import CicloDAO
-from dao.emocion_dao import EmocionDAO
-from dao.historial_dao import HistorialDAO
-from dao.pelicula_dao import PeliculaDAO
-from dao.usuario_dao import UsuarioDao
+from dao.dao_facade import DAOFacade
 from base_datos import iniciar_historial_usuario
 from vo import PeliculaVistaVO
 from services.pipeline import AnalysisService
@@ -44,11 +40,7 @@ print(
 
 _analysis_service = AnalysisService(_modelo, _movies_df, _media_rating_global)
 
-_usuario_dao = UsuarioDao()
-_emocion_dao = EmocionDAO()
-_ciclo_dao = CicloDAO()
-_historial_dao = HistorialDAO()
-_pelicula_dao = PeliculaDAO()
+_dao = DAOFacade.obtener_instancia()
 
 
 # ------------------------------------------------------------------
@@ -66,7 +58,7 @@ def register():
         return jsonify({"error": "El usuario debe tener al menos 3 caracteres"}), 400
     if len(password) < 6:
         return jsonify({"error": "La contraseña debe tener al menos 6 caracteres"}), 400
-    usuario = _usuario_dao.registrar(username, password)
+    usuario = _dao.usuario.registrar(username, password)
     if not usuario:
         return jsonify({"error": "El nombre de usuario ya existe"}), 409
     return jsonify({"user_id": usuario.id, "username": usuario.username, "token": usuario.token}), 201
@@ -78,7 +70,7 @@ def login():
     password = str(payload.get("password", "")).strip()
     if not username or not password:
         return jsonify({"error": "username y password son obligatorios"}), 400
-    usuario = _usuario_dao.login(username, password)
+    usuario = _dao.usuario.login(username, password)
     if not usuario:
         return jsonify({"error": "Credenciales incorrectas"}), 401
     return jsonify({"user_id": usuario.id, "username": usuario.username, "token": usuario.token})
@@ -87,7 +79,7 @@ def login():
 def logout():
     payload = request.json or {}
     token = str(payload.get("token", "")).strip()
-    _usuario_dao.cerrar_sesion(token)
+    _dao.usuario.cerrar_sesion(token)
     return jsonify({"ok": True})
 
 @app.route("/auth/password", methods=["POST"])
@@ -100,8 +92,8 @@ def change_password():
         return jsonify({"error": "token, old_password y new_password son obligatorios"}), 400
     if len(new_password) < 6:
         return jsonify({"error": "La nueva contraseña debe tener al menos 6 caracteres"}), 400
-    usuario = _usuario_dao.obtener_por_token(token)
-    if not usuario or not _usuario_dao.actualizar_contraseña(usuario.id, new_password):
+    usuario = _dao.usuario.obtener_por_token(token)
+    if not usuario or not _dao.usuario.actualizar_contraseña(usuario.id, new_password):
         return jsonify({"error": "Contraseña actual incorrecta o sesión inválida"}), 401
     return jsonify({"ok": True})
 
@@ -111,7 +103,7 @@ def verify_token():
     token = str(payload.get("token", "")).strip()
     if not token:
         return jsonify({"valid": False}), 400
-    usuario = _usuario_dao.obtener_por_token(token)
+    usuario = _dao.usuario.obtener_por_token(token)
     if not usuario:
         return jsonify({"valid": False}), 401
     return jsonify({"valid": True, "user_id": usuario.id, "username": usuario.username})
@@ -122,13 +114,13 @@ def delete_account():
     token = str(payload.get("token", "")).strip()
     if not token:
         return jsonify({"error": "token es obligatorio"}), 400
-    usuario = _usuario_dao.obtener_por_token(token)
+    usuario = _dao.usuario.obtener_por_token(token)
     if not usuario:
         return jsonify({"error": "Token inválido o cuenta no encontrada"}), 401
-    _historial_dao.borrar_por_usuario(usuario.id)
-    _emocion_dao.borrar_por_usuario(usuario.id)
-    _ciclo_dao.borrar_por_usuario(usuario.id)
-    _usuario_dao.eliminar(usuario.id)
+    _dao.historial.borrar_por_usuario(usuario.id)
+    _dao.emocion.borrar_por_usuario(usuario.id)
+    _dao.ciclo.borrar_por_usuario(usuario.id)
+    _dao.usuario.eliminar(usuario.id)
     return jsonify({"ok": True, "deleted_user": usuario.username})
 
 
@@ -166,16 +158,16 @@ def seguimiento_recomendacion():
     if not user_id or not cycle_id or not texto_posterior:
         return jsonify({"error": "user_id, ciclo_recomendacion_id y texto_post son obligatorios"}), 400
 
-    ciclo = _ciclo_dao.obtener_por_id(cycle_id, user_id)
+    ciclo = _dao.ciclo.obtener_por_id(cycle_id, user_id)
     if not ciclo:
         return jsonify({"error": "ciclo de recomendacion no encontrado"}), 404
 
-    emocion_pre = _emocion_dao.obtener_por_id(ciclo.emocion_pre_id)
+    emocion_pre = _dao.emocion.obtener_por_id(ciclo.emocion_pre_id)
 
     momento_analisis = datetime.now(timezone.utc).isoformat()
     result_post, emocion_posterior, valencia_posterior = analizar_texto(_modelo, texto_posterior)
 
-    emocion_post_obj = _emocion_dao.añadir(
+    emocion_post_obj = _dao.emocion.añadir(
         user_id=user_id,
         texto=texto_posterior,
         emocion=emocion_posterior,
@@ -184,9 +176,9 @@ def seguimiento_recomendacion():
     )
 
     if id_pelicula:
-        _pelicula_dao.guardar_si_no_existe(id_pelicula, titulo_pelicula, genero=_genero_pelicula(id_pelicula))
+        _dao.pelicula.guardar_si_no_existe(id_pelicula, titulo_pelicula, genero=_genero_pelicula(id_pelicula))
     if emocion_post_obj:
-        _ciclo_dao.cerrar_ciclo(
+        _dao.ciclo.cerrar_ciclo(
             ciclo_id=cycle_id,
             user_id=user_id,
             pelicula_id=id_pelicula,
@@ -238,12 +230,12 @@ def guardar_visto():
         if rating_usuario < 1 or rating_usuario > 5:
             return jsonify({"error": "rating_usuario debe estar entre 1 y 5"}), 400
 
-    _pelicula_dao.guardar_si_no_existe(id_pelicula, titulo_pelicula, genero=_genero_pelicula(id_pelicula))
+    _dao.pelicula.guardar_si_no_existe(id_pelicula, titulo_pelicula, genero=_genero_pelicula(id_pelicula))
 
     emocion_id = None
     if emocion_str:
         valencia = "positiva" if emocion_str in ("alegria", "sorpresa") else "negativa"
-        emocion_obj = _emocion_dao.añadir(
+        emocion_obj = _dao.emocion.añadir(
             user_id=user_id,
             texto=texto,
             emocion=emocion_str,
@@ -252,7 +244,7 @@ def guardar_visto():
         )
         emocion_id = emocion_obj.id if emocion_obj else None
 
-    entrada = _historial_dao.añadir_pelicula(
+    entrada = _dao.historial.añadir_pelicula(
         user_id=user_id,
         pelicula_id=id_pelicula,
         emocion_id=emocion_id,
@@ -280,7 +272,7 @@ def obtener_historial():
         user_id = str(payload.get("user_id", "") or request.args.get("user_id", "")).strip()
         if not user_id:
             return jsonify({"error": "user_id es obligatorio"}), 400
-        deleted = _historial_dao.borrar_por_usuario(user_id)
+        deleted = _dao.historial.borrar_por_usuario(user_id)
         return jsonify({"ok": True, "user_id": user_id, "deleted": deleted})
 
     user_id = str(request.args.get("user_id", "")).strip()
@@ -293,7 +285,7 @@ def obtener_historial():
         limit = 30
     limit = max(1, min(limit, 200))
 
-    vistas = _historial_dao.obtener_vistas_por_usuario(user_id=user_id, limit=limit)
+    vistas = _dao.historial.obtener_vistas_por_usuario(user_id=user_id, limit=limit)
     return jsonify({"items": [dataclasses.asdict(vo) for vo in vistas], "count": len(vistas)})
 
 
@@ -313,13 +305,13 @@ def obtener_transiciones():
         limit = 20
     limit = max(1, min(limit, 100))
 
-    emociones = _emocion_dao.obtener_por_usuario(user_id, limit=500)
-    entradas_h = _historial_dao.obtener_por_usuario(user_id, limit=1000)
+    emociones = _dao.emocion.obtener_por_usuario(user_id, limit=500)
+    entradas_h = _dao.historial.obtener_por_usuario(user_id, limit=1000)
 
     peliculas_map: dict[str, str] = {}
     for h in entradas_h:
         if h.pelicula_id not in peliculas_map:
-            peli = _pelicula_dao.obtener_por_id(h.pelicula_id)
+            peli = _dao.pelicula.obtener_por_id(h.pelicula_id)
             peliculas_map[h.pelicula_id] = peli.titulo if peli else ""
 
     emociones_asc = sorted(emociones, key=lambda e: e.analizado_en)
@@ -428,7 +420,7 @@ def onboarding_historial():
 
     if not user_id or not token:
         return jsonify({"error": "user_id y token son obligatorios"}), 400
-    if not _usuario_dao.obtener_por_token(token):
+    if not _dao.usuario.obtener_por_token(token):
         return jsonify({"error": "Token inválido"}), 401
     if not isinstance(peliculas, list):
         return jsonify({"error": "peliculas debe ser una lista"}), 400
@@ -451,8 +443,8 @@ def onboarding_historial():
                 valoracion = v if 1.0 <= v <= 5.0 else None
             except (TypeError, ValueError):
                 pass
-        _pelicula_dao.guardar_si_no_existe(movie_id, titulo, genero=genero)
-        entrada = _historial_dao.añadir_pelicula(
+        _dao.pelicula.guardar_si_no_existe(movie_id, titulo, genero=genero)
+        entrada = _dao.historial.añadir_pelicula(
             user_id=user_id,
             pelicula_id=movie_id,
             emocion_id=None,
