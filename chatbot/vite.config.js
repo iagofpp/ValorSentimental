@@ -16,6 +16,6 @@ export default defineConfig({
   preview: {
     port: 4173,
     host: '0.0.0.0',
-    allowedHosts: 'all',
+    allowedHosts: ['all', 'valorsentimental-1.onrender.com', '.onrender.com'],
   },
 });
