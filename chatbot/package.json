@@ -6,7 +6,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "start": "serve dist --single -l 4173"
+    "start": "npx serve dist --single -l 4173"
   },
   "dependencies": {
     "@mdi/font": "^7.4.47",
