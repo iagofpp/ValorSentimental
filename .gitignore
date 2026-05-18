@@ -53,5 +53,10 @@ backend/history.db
 backend/*.sqlite
 backend/*.sqlite3
 
+# Variables de entorno (nunca subir al repo)
+.env
+**/.env
+!chatbot/.env.production
+
 # Large/raw data not needed in git
 data/ml-latest/*.csv
