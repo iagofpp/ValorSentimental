@@ -1,33 +1,43 @@
-# Backend - Dockerfile
-FROM python:3.11-slim
+FROM node:20-alpine AS frontend-builder
+
+WORKDIR /frontend
+
+COPY chatbot/package*.json ./
+RUN npm ci
+
+COPY chatbot/ ./
+
+ARG VITE_API_BASE_URL=""
+ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
+
+RUN npm run build
+
+
+FROM python:3.10-slim
 
 WORKDIR /app
 
-# Instalar dependencias del sistema
-RUN apt-get update && apt-get install -y \
+RUN apt-get update && apt-get install -y --no-install-recommends \
     gcc \
     g++ \
     && rm -rf /var/lib/apt/lists/*
 
-# Copiar requirements
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copiar el código del backend
 COPY backend/ ./backend/
 COPY data/ ./data/
+COPY --from=frontend-builder /frontend/dist ./frontend/dist
 
-# Crear directorio para la base de datos
-RUN mkdir -p /app/backend
+RUN useradd -m appuser && chown -R appuser /app
+USER appuser
+
+ENV PYTHONUNBUFFERED=1
+ENV FLASK_ENV=production
+ENV PORT=7860
 
 WORKDIR /app/backend
 
-# Exponer puerto
-EXPOSE 5000
+EXPOSE 7860
 
-# Variables de entorno por defecto
-ENV FLASK_APP=aplicacion.py
-ENV PYTHONUNBUFFERED=1
-
-# Comando para iniciar la app
-CMD ["python", "main.py"]
+CMD ["sh", "-c", "PORT=7860 python main.py"]
