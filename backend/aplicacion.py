@@ -7,7 +7,7 @@ from flask import Flask, jsonify, request
 from flask_cors import CORS
 
 from config import OMDB_API_KEY
-from dao.fachada_dao import DAOFacade
+from dao.fachada_dao import FachadaDAO
 from base_datos import iniciar_historial_usuario
 from vo import PeliculaVistaVO
 from services.pipeline import AnalysisService
@@ -40,7 +40,7 @@ print(
 
 _analysis_service = AnalysisService(_modelo, _movies_df, _media_rating_global)
 
-_dao = DAOFacade.obtener_instancia()
+_dao = FachadaDAO.obtener_instancia()
 
 
 # ------------------------------------------------------------------

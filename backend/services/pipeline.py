@@ -6,7 +6,7 @@ Desacopla la logica de negocio de las rutas Flask.
 from datetime import datetime, timezone
 
 from config import POSITIVE_EMOTIONS
-from dao.fachada_dao import DAOFacade
+from dao.fachada_dao import FachadaDAO
 from modelos_servicios import ContextoEmocional, ResultadoAnalisis
 from vo import EmocionVO
 from services.chatbot import generar_texto_chatbot
@@ -24,7 +24,7 @@ class AnalysisService:
         self._modelo = modelo
         self._movies_df = movies_df
         self._media_global_ratings = media_global_ratings
-        self._dao = DAOFacade.obtener_instancia()
+        self._dao = FachadaDAO.obtener_instancia()
 
     def analizar(self, texto: str, user_id: str, estrategia: str) -> ResultadoAnalisis:
         momento_analisis = datetime.now(timezone.utc).isoformat()

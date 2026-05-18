@@ -1,11 +1,11 @@
-from usuario_dao import UsuarioDao
-from pelicula_dao import PeliculaDAO
-from emocion_dao import EmocionDAO
-from ciclo_dao import CicloDAO
-from historial_dao import HistorialDAO
+from dao.usuario_dao import UsuarioDao
+from dao.pelicula_dao import PeliculaDAO
+from dao.emocion_dao import EmocionDAO
+from dao.ciclo_dao import CicloDAO
+from dao.historial_dao import HistorialDAO
 
 
-class DAOFacade:
+class FachadaDAO:
     """Fachada centralizada para acceso a todos los DAO."""
 
     _instance = None
@@ -29,4 +29,4 @@ class DAOFacade:
     @staticmethod
     def obtener_instancia():
         """Obtiene la instancia única de la fachada."""
-        return DAOFacade()
+        return FachadaDAO()
