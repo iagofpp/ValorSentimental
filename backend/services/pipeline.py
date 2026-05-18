@@ -6,7 +6,7 @@ Desacopla la logica de negocio de las rutas Flask.
 from datetime import datetime, timezone
 
 from config import POSITIVE_EMOTIONS
-from dao.dao_facade import DAOFacade
+from dao.fachada_dao import DAOFacade
 from modelos_servicios import ContextoEmocional, ResultadoAnalisis
 from vo import EmocionVO
 from services.chatbot import generar_texto_chatbot
