@@ -33,11 +33,13 @@ NEGATIVE_EMOTIONS = {"tristeza", "ira", "miedo", "asco"}
 
 # HuggingFace — token en https://huggingface.co/settings/tokens
 HF_TOKEN = os.getenv("HF_TOKEN", "")
-# Modelo de emociones: cargado localmente via transformers (no usa Inference API)
+# Modelo de emociones: cargado localmente via transformers
 HF_EMOTION_MODEL = "pysentimiento/robertuito-emotion-analysis"
-# Modelo de texto: usa el nuevo router de HuggingFace Inference Providers
-HF_TEXT_MODEL = "meta-llama/Llama-3.2-3B-Instruct"
-HF_INFERENCE_URL = "https://router.huggingface.co/hf-inference/models"
+
+# Groq — token en https://console.groq.com/keys
+GROQ_TOKEN = os.getenv("GROQ_TOKEN", "")
+GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions"
+GROQ_TEXT_MODEL = "llama-3.1-8b-instant"
 
 # Valoracion minima para considerar que al usuario le gusto la pelicula.
 LIKE_THRESHOLD = 4.0

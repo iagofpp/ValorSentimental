@@ -3,9 +3,7 @@ Este archivo contiene la logica del analisis de sentimientos de los textos intro
 Intenta usar la Inference API de HuggingFace; si falla, carga el modelo localmente via transformers.
 """
 
-import requests as http_requests
-
-from config import EMOTION_MAP, NEGATIVE_EMOTIONS, POSITIVE_EMOTIONS, HF_EMOTION_MODEL, HF_TOKEN
+from config import EMOTION_MAP, NEGATIVE_EMOTIONS, POSITIVE_EMOTIONS, HF_EMOTION_MODEL
 
 
 AROUSAL_BY_MODEL_LABEL = {
@@ -57,33 +55,9 @@ def mapeo_emocion_valencia(emocion: str) -> str:
 
 _pipeline_emociones = None
 
-_HF_INFERENCE_API_URL = f"https://router.huggingface.co/hf-inference/models/{HF_EMOTION_MODEL}"
-
-
-def _analizar_via_api(texto: str) -> list[dict] | None:
-    """Llama a la Inference API de HuggingFace. Devuelve la lista de scores o None si falla."""
-    if not HF_TOKEN:
-        return None
-    try:
-        res = http_requests.post(
-            _HF_INFERENCE_API_URL,
-            headers={"Authorization": f"Bearer {HF_TOKEN}"},
-            json={"inputs": texto},
-            timeout=15,
-        )
-        res.raise_for_status()
-        data = res.json()
-        # La API devuelve [[{label, score}, ...]] para clasificacion
-        raw = data[0] if isinstance(data, list) and data and isinstance(data[0], list) else data
-        if isinstance(raw, list) and raw and "label" in raw[0]:
-            return sorted(raw, key=lambda x: x["score"], reverse=True)
-    except Exception as exc:
-        print(f"Aviso: fallo Inference API de emociones ({exc}). Se prueba modelo local.")
-    return None
-
 
 def crear_clasificador_emociones():
-    """Devuelve None — la carga local se hace bajo demanda en analizar_texto si la API falla."""
+    """Devuelve None — la carga del modelo se hace bajo demanda en analizar_texto."""
     return None
 
 
@@ -106,27 +80,23 @@ def _obtener_pipeline_local():
 
 def analizar_texto(modelo, texto: str) -> tuple[list[dict], str, str]:
     """
-    Analiza un texto. Primero intenta la Inference API de HuggingFace;
-    si falla, usa el modelo local via transformers como fallback.
+    Analiza un texto usando el modelo local de transformers.
 
     Returns:
         - resultado: lista de {"label": ..., "score": ...} ordenada de mayor a menor.
         - emocion_dominante: emocion con mayor score en español.
         - valencia: "positivo", "negativo" o "neutro".
     """
-    resultado = _analizar_via_api(texto)
-
-    if resultado is None:
-        clf = modelo if modelo is not None else _obtener_pipeline_local()
-        try:
-            if clf is not None:
-                raw = clf(texto)[0]
-                resultado = sorted(raw, key=lambda x: x["score"], reverse=True)
-            else:
-                resultado = [{"label": "others", "score": 1.0}]
-        except Exception as exc:
-            print(f"Aviso: fallo analisis de emociones local ({exc}). Se usa neutral.")
+    clf = modelo if modelo is not None else _obtener_pipeline_local()
+    try:
+        if clf is not None:
+            raw = clf(texto)[0]
+            resultado = sorted(raw, key=lambda x: x["score"], reverse=True)
+        else:
             resultado = [{"label": "others", "score": 1.0}]
+    except Exception as exc:
+        print(f"Aviso: fallo analisis de emociones local ({exc}). Se usa neutral.")
+        resultado = [{"label": "others", "score": 1.0}]
 
     dominant_model = resultado[0]["label"] if resultado else "others"
     dominant_es = EMOTION_MAP.get(dominant_model, "neutral")

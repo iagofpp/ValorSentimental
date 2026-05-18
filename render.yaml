@@ -9,9 +9,11 @@ services:
       - key: FLASK_ENV
         value: production
       - key: HF_TOKEN
-        value: ""
+        sync: false
+      - key: GROQ_TOKEN
+        sync: false
       - key: OMDB_API_KEY
-        value: ""
+        sync: false
 
   - type: web
     name: valor-sentimental-frontend

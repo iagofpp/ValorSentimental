@@ -6,7 +6,7 @@ Inference API de HuggingFace como generador principal, con plantilla de respaldo
 
 import requests as http_requests
 
-from config import HF_TOKEN, HF_TEXT_MODEL, HF_INFERENCE_URL
+from config import GROQ_TOKEN, GROQ_TEXT_MODEL, GROQ_CHAT_URL
 
 def construir_respuesta_manual(
     emocion_dominante: str, 
@@ -137,14 +137,13 @@ def generar_texto_chatbot(
             pelicula_transicion=pelicula_transicion,
         )
 
-        # Nuevo router HuggingFace usa formato OpenAI-compatible
-        url = f"{HF_INFERENCE_URL}/{HF_TEXT_MODEL}/v1/chat/completions"
+        url = GROQ_CHAT_URL
         headers = {
-            "Authorization": f"Bearer {HF_TOKEN}",
+            "Authorization": f"Bearer {GROQ_TOKEN}",
             "Content-Type": "application/json",
         }
         payload = {
-            "model": HF_TEXT_MODEL,
+            "model": GROQ_TEXT_MODEL,
             "messages": [{"role": "user", "content": prompt}],
             "max_tokens": 120,
             "temperature": 0.7,
@@ -155,10 +154,10 @@ def generar_texto_chatbot(
         data = res.json()
         generated = str(data["choices"][0]["message"]["content"]).strip() if data.get("choices") else ""
         if generated:
-            return generated, "huggingface"
+            return generated, "groq"
 
-        print("Aviso: HuggingFace devolvio respuesta vacia. Se usa plantilla.")
+        print("Aviso: Groq devolvio respuesta vacia. Se usa plantilla.")
     except Exception as exc:
-        print(f"Aviso: fallo generando texto con HuggingFace ({exc}). Se usa plantilla.")
+        print(f"Aviso: fallo generando texto con Groq ({exc}). Se usa plantilla.")
 
     return respuesta_manual, "template-fallback"
