@@ -2,25 +2,23 @@ services:
   - type: web
     name: valor-sentimental-backend
     runtime: python
-    plan: standard
+    plan: free
     buildCommand: pip install -r requirements.txt
     startCommand: cd backend && python main.py
     envVars:
-      - key: PORT
-        value: 5000
       - key: FLASK_ENV
         value: production
       - key: HF_TOKEN
-        scope: secret
+        value: ""
       - key: OMDB_API_KEY
-        scope: secret
+        value: ""
 
   - type: web
     name: valor-sentimental-frontend
     runtime: node
-    plan: standard
+    plan: free
     buildCommand: cd chatbot && npm install && npm run build
-    startCommand: cd chatbot && npm run preview
+    startCommand: cd chatbot && npm start
     envVars:
       - key: VITE_API_BASE_URL
         value: https://valor-sentimental-backend.onrender.com
