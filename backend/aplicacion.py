@@ -1,9 +1,10 @@
 import dataclasses
 import re
 from datetime import datetime, timezone
+from pathlib import Path
 
 import requests as http_requests
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify, request, send_from_directory
 from flask_cors import CORS
 
 from config import OMDB_API_KEY
@@ -16,7 +17,9 @@ from services.movielens_service import cargar_dataset_movies
 
 
 _poster_cache: dict[str, str | None] = {}
-_movies_index: dict[str, dict] = {} 
+_movies_index: dict[str, dict] = {}
+
+_FRONTEND_DIST = Path(__file__).resolve().parent.parent / "frontend" / "dist"
 
 
 def _genero_pelicula(movie_id: str) -> str | None:
@@ -484,3 +487,18 @@ def get_poster(imdb_id):
         url = None
     _poster_cache[key] = url
     return jsonify({"poster_url": url})
+
+
+# ------------------------------------------------------------------
+# Frontend estático
+# ------------------------------------------------------------------
+
+@app.route("/", defaults={"path": ""})
+@app.route("/<path:path>")
+def serve_frontend(path):
+    if not _FRONTEND_DIST.exists():
+        return jsonify({"error": "frontend no disponible"}), 404
+    target = _FRONTEND_DIST / path
+    if path and target.exists() and target.is_file():
+        return send_from_directory(str(_FRONTEND_DIST), path)
+    return send_from_directory(str(_FRONTEND_DIST), "index.html")
