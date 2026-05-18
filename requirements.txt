@@ -1,27 +1,5 @@
-# Backend (API)
-Flask==3.0.2
-flask-cors==4.0.0
-requests==2.31.0
-python-dotenv==1.0.0
-
-# Modelo de emociones local (robertuito)
-transformers>=4.40.0
-torch>=2.1.0
-
-#Seguridad
-werkzeug>=2.3.0
-
-# Usadas en los Jupyter Notebooks
-deep-translator==1.11.4
-nltk==3.8.1
-textblob==0.17.1
-datasets==2.14.6
-jupyter==1.0.0
-ipykernel==6.27.1
-
-# Analisis de datos y visualización
-pandas==2.1.4
-numpy==1.24.3
-matplotlib==3.8.3
-seaborn==0.13.1
- 
+flask>=3.0.0
+flask-cors>=4.0.0
+requests>=2.31.0
+werkzeug>=3.1.0
+python-dotenv>=1.0.0
