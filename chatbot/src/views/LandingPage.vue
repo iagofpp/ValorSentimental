@@ -21,8 +21,6 @@
 
     <!-- ── Hero ── -->
     <section class="hero-section">
-      <div class="hero-blob hero-blob-1" />
-      <div class="hero-blob hero-blob-2" />
       <div class="hero-inner">
         <div class="hero-badge">
           <v-icon size="13" color="primary" class="mr-1">mdi-star-four-points</v-icon>
@@ -259,14 +257,16 @@ const algorithms = [
 ];
 
 const techStack = [
-  { name: "Python",        icon: "mdi-language-python",     color: "#3776ab", role: "Backend principal"         },
-  { name: "Flask",         icon: "mdi-flask-outline",        color: "#000000", role: "API REST"                  },
-  { name: "Transformers",  icon: "mdi-robot-outline",        color: "#ff9500", role: "Detección de emociones"    },
-  { name: "SQLite",        icon: "mdi-database-outline",     color: "#0099cc", role: "Persistencia de datos"     },
-  { name: "Vue 3",         icon: "mdi-vuejs",                color: "#42b883", role: "Interfaz de usuario"       },
-  { name: "Vuetify 4",     icon: "mdi-material-design",      color: "#1867c0", role: "Componentes UI"            },
-  { name: "Vite",          icon: "mdi-lightning-bolt",       color: "#646cff", role: "Build tool"                },
-  { name: "MovieLens",     icon: "mdi-filmstrip-box-multiple",color: "#e53e3e", role: "Catálogo de películas"    },
+  { name: "Python",             icon: "mdi-language-python",      color: "#3776ab", role: "Backend principal"         },
+  { name: "Flask",              icon: "mdi-flask-outline",         color: "#888888", role: "API REST"                  },
+  { name: "Transformers",       icon: "mdi-robot-outline",         color: "#ff9500", role: "Detección de emociones"    },
+  { name: "SQLite",             icon: "mdi-database-outline",      color: "#0099cc", role: "Persistencia de datos"     },
+  { name: "Vue 3",              icon: "mdi-vuejs",                 color: "#42b883", role: "Interfaz de usuario"       },
+  { name: "Vuetify 4",          icon: "mdi-material-design",       color: "#1867c0", role: "Componentes UI"            },
+  { name: "Vite",               icon: "mdi-lightning-bolt",        color: "#646cff", role: "Build tool"                },
+  { name: "MovieLens",          icon: "mdi-filmstrip-box-multiple", color: "#e53e3e", role: "Catálogo de películas"    },
+  { name: "HF Spaces",          icon: "mdi-rocket-launch-outline", color: "#ff6b35", role: "Despliegue en producción"  },
+  { name: "Docker",             icon: "mdi-docker",                color: "#2496ed", role: "Contenedorización"         },
 ];
 
 /* Positions of each emotion in the circumplex (0–100, top-left origin) */
@@ -334,29 +334,6 @@ const circomplexPositions = {
   text-align: center;
 }
 
-.hero-blob {
-  position: absolute;
-  border-radius: 50%;
-  pointer-events: none;
-}
-
-.hero-blob-1 {
-  top: -20%;
-  right: -5%;
-  width: 520px;
-  height: 520px;
-  background: radial-gradient(circle, rgba(102,126,234,0.12) 0%, transparent 70%);
-  animation: liquidFloat 12s ease-in-out infinite;
-}
-
-.hero-blob-2 {
-  bottom: -15%;
-  left: -5%;
-  width: 420px;
-  height: 420px;
-  background: radial-gradient(circle, rgba(118,75,162,0.09) 0%, transparent 70%);
-  animation: liquidFloat 15s ease-in-out infinite reverse;
-}
 
 .hero-inner {
   position: relative;
@@ -435,6 +412,7 @@ const circomplexPositions = {
 /* ── Section scaffolding ──────────────────────── */
 .section {
   padding: 72px 24px;
+  background: var(--vs-section-bg);
 }
 
 .section-alt {
@@ -692,9 +670,16 @@ const circomplexPositions = {
 /* ── Tech stack ───────────────────────────────── */
 .tech-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  grid-template-columns: repeat(5, 1fr);
   gap: 16px;
   margin-top: 40px;
+}
+
+@media (max-width: 700px) {
+  .tech-grid { grid-template-columns: repeat(3, 1fr); }
+}
+@media (max-width: 420px) {
+  .tech-grid { grid-template-columns: repeat(2, 1fr); }
 }
 
 .tech-card {

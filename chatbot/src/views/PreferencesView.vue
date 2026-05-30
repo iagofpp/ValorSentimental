@@ -12,42 +12,6 @@
         <v-btn variant="text" size="small" append-icon="mdi-chat-outline" to="/chat">Chat</v-btn>
       </div>
 
-      <!-- Apariencia -->
-      <v-card class="pref-card mb-3" rounded="xl" elevation="0">
-        <v-card-item>
-          <template #prepend><v-icon color="primary" size="20">mdi-palette-outline</v-icon></template>
-          <v-card-title class="pref-stitle">Apariencia</v-card-title>
-        </v-card-item>
-        <v-card-text>
-          <v-btn-toggle v-model="themeName" mandatory color="primary" rounded="lg" density="comfortable">
-            <v-btn value="vsLight" prepend-icon="mdi-weather-sunny" size="small">Claro</v-btn>
-            <v-btn value="vsDark"  prepend-icon="mdi-weather-night" size="small">Oscuro</v-btn>
-          </v-btn-toggle>
-        </v-card-text>
-      </v-card>
-
-      <!-- Idioma -->
-      <v-card class="pref-card mb-3" rounded="xl" elevation="0">
-        <v-card-item>
-          <template #prepend><v-icon color="primary" size="20">mdi-translate</v-icon></template>
-          <v-card-title class="pref-stitle">Idioma</v-card-title>
-        </v-card-item>
-        <v-card-text>
-          <v-select
-            v-model="language"
-            :items="LANGS"
-            item-title="label"
-            item-value="value"
-            variant="outlined"
-            density="comfortable"
-            hide-details
-            style="max-width:220px"
-            @update:model-value="v => localStorage.setItem('vs_lang', v)"
-          />
-          <p class="hint mt-2">Los cambios de idioma se aplicarán al recargar.</p>
-        </v-card-text>
-      </v-card>
-
       <!-- Contraseña -->
       <v-card class="pref-card" rounded="xl" elevation="0">
         <v-card-item>
@@ -99,26 +63,11 @@
 </template>
 
 <script setup>
-import { computed, ref } from "vue";
-import { useRouter }      from "vue-router";
-import { useTheme }       from "vuetify";
+import { ref } from "vue";
+import { useRouter } from "vue-router";
 import API_BASE_URL from "../config.js";
 
 const router = useRouter();
-const theme  = useTheme();
-
-const LANGS = [
-  { label: "Castellano", value: "es" },
-  { label: "English",    value: "en" },
-  { label: "Galego",     value: "gl" },
-];
-
-const themeName = computed({
-  get: () => theme.global.name.value,
-  set: v  => { theme.global.name.value = v; },
-});
-
-const language = ref(localStorage.getItem("vs_lang") || "es");
 
 const oldPwd     = ref("");
 const newPwd     = ref("");
@@ -179,7 +128,6 @@ async function changePassword() {
 .pref-stitle { font-size: 0.9rem !important; font-weight: 700 !important; color: var(--vs-text) !important; }
 
 .pwd-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.hint     { font-size: 0.78rem; color: var(--vs-muted); margin: 0; }
 
 @media (max-width: 540px) { .pwd-grid { grid-template-columns: 1fr; } }
 </style>

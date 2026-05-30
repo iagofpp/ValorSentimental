@@ -16,7 +16,7 @@ const vuetify = createVuetify({
       vsLight: {
         dark: false,
         colors: {
-          background: "#f0f4ff",
+          background: "#fafafa",
           surface:    "#ffffff",
           primary:    "#667eea",
           secondary:  "#b8860b",
@@ -30,7 +30,7 @@ const vuetify = createVuetify({
       vsDark: {
         dark: true,
         colors: {
-          background: "#0a0e27",
+          background: "#121212",
           surface:    "rgba(30, 41, 82, 0.4)",
           primary:    "#667eea",
           secondary:  "#d4af37",

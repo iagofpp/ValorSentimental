@@ -119,12 +119,7 @@ def calcular_pertenencia_zona_confort(peli: dict, zona_confort_ponderada: dict[s
     if not generos or not zona_confort_ponderada:
         return 0.0
     pesos = [zona_confort_ponderada.get(g, 0.0) for g in generos]
-    coincidentes = [p for p in pesos if p > 0.0]
-    if not coincidentes:
-        return 0.0
-    cobertura = len(coincidentes) / len(generos)
-    media_coincidentes = sum(coincidentes) / len(coincidentes)
-    return cobertura * media_coincidentes
+    return sum(pesos) / len(pesos)
 
 
 def percentil_desde_cero(arousal_actual: float, historico_arousal: list[float]) -> float:

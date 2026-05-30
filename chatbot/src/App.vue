@@ -21,7 +21,7 @@ body { overflow-x: hidden; }
    All CSS vars live here. Dark overrides below.    */
 :root,
 .v-theme--vsLight {
-  --vs-bg-gradient:      linear-gradient(135deg, #eef2ff 0%, #f8faff 50%, #f0f4ff 100%);
+  --vs-bg-gradient:      #fafafa;
   --vs-panel:            rgba(255, 255, 255, 0.82);
   --vs-panel-hover:      rgba(255, 255, 255, 0.96);
   --vs-border:           rgba(102, 126, 234, 0.18);
@@ -50,14 +50,15 @@ body { overflow-x: hidden; }
   --vs-followup-border:  rgba(34, 197, 94, 0.18);
   --vs-dialog-bg:        rgba(245, 247, 255, 0.99);
   --vs-dialog-border:    rgba(102, 126, 234, 0.2);
-  --vs-section-alt:      rgba(102, 126, 234, 0.04);
+  --vs-section-alt:      transparent;
+  --vs-section-bg:       transparent;
   --vs-card-shadow:      0 2px 16px rgba(102,126,234,0.1);
   --vs-glass-blur:       20px;
 }
 
 /* ─── Dark theme ──────────────────────────────── */
 .v-theme--vsDark {
-  --vs-bg-gradient:      linear-gradient(135deg, #0a0e27 0%, #1a1f3a 50%, #0d1626 100%);
+  --vs-bg-gradient:      #121212;
   --vs-panel:            rgba(30, 41, 82, 0.38);
   --vs-panel-hover:      rgba(30, 41, 82, 0.55);
   --vs-border:           rgba(212, 175, 55, 0.2);
@@ -85,19 +86,20 @@ body { overflow-x: hidden; }
   --vs-followup-border:  rgba(34, 197, 94, 0.12);
   --vs-dialog-bg:        rgba(8, 12, 35, 0.98);
   --vs-dialog-border:    rgba(212, 175, 55, 0.22);
-  --vs-section-alt:      rgba(0, 0, 0, 0.2);
+  --vs-section-alt:      transparent;
+  --vs-section-bg:       transparent;
   --vs-card-shadow:      0 4px 24px rgba(0,0,0,0.25);
   --vs-glass-blur:       24px;
 }
 
 /* ─── App backgrounds ────────────────────────── */
 .v-theme--vsLight.sentimental-app {
-  background: var(--vs-bg-gradient) fixed !important;
+  background-color: var(--vs-bg-gradient) !important;
   color: var(--vs-text);
 }
 
 .v-theme--vsDark.sentimental-app {
-  background: var(--vs-bg-gradient) fixed !important;
+  background-color: var(--vs-bg-gradient) !important;
   color: var(--vs-text);
 }
 

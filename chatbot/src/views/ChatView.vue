@@ -19,9 +19,8 @@
             :key="item.id"
             class="recent-chip"
           >
-            <span class="recent-chip-emoji">{{ emotionEmoji(item.emotion) }}</span>
-            <span class="recent-chip-title">{{ item.title || item.movie_id }}</span>
-            <span v-if="item.user_rating != null" class="recent-chip-rating">{{ item.user_rating }}★</span>
+            <span class="recent-chip-title">{{ item.titulo || item.movie_id }}</span>
+            <span v-if="item.valoracion != null" class="recent-chip-rating">{{ item.valoracion }}★</span>
           </div>
         </div>
         <v-btn
@@ -145,12 +144,11 @@
               :key="item.id"
               class="fh-item"
             >
-              <span class="fh-emoji">{{ emotionEmoji(item.emotion) }}</span>
               <div class="fh-body">
-                <div class="fh-movie">{{ item.title || item.movie_id }}</div>
+                <div class="fh-movie">{{ item.titulo || item.movie_id }}</div>
                 <div class="fh-meta">
-                  <span>{{ item.emotion || "neutral" }}</span>
-                  <span v-if="item.user_rating != null" class="fh-rating">{{ item.user_rating }}★</span>
+                  <span v-if="item.valoracion != null" class="fh-rating">{{ item.valoracion }}★</span>
+                  <span class="fh-date">{{ formatDate(item.visto_en) }}</span>
                 </div>
               </div>
             </div>
@@ -219,7 +217,6 @@
 import { computed, onMounted, ref, watch } from "vue";
 import AppHero from "../components/AppHero.vue";
 import MessageFeed from "../components/MessageFeed.vue";
-import { emotionInfoBySpanish } from "../constants/emotions";
 import API_BASE_URL from "../config.js";
 
 const messages    = ref([]);
@@ -241,8 +238,10 @@ const snackbar       = ref({ show: false, text: "", color: "success" });
 
 const viewedMovieIds = computed(() => new Set(history.value.map(i => String(i.movie_id))));
 
-function emotionEmoji(emotion) {
-  return emotionInfoBySpanish(emotion)?.emoji ?? "🎬";
+function formatDate(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return d.toLocaleDateString("es-ES", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
 function showSnack(text, color = "success") {
@@ -425,32 +424,6 @@ async function confirmClearHistory() {
   position: relative;
 }
 
-/* Subtle radial decorations */
-.chat-container::before {
-  content: '';
-  position: fixed;
-  top: -40%;
-  right: -8%;
-  width: 600px;
-  height: 600px;
-  background: radial-gradient(circle, rgba(102,126,234,0.06) 0%, transparent 70%);
-  border-radius: 50%;
-  pointer-events: none;
-  z-index: 0;
-}
-
-.chat-container::after {
-  content: '';
-  position: fixed;
-  bottom: -20%;
-  left: -5%;
-  width: 500px;
-  height: 500px;
-  background: radial-gradient(circle, rgba(118,75,162,0.04) 0%, transparent 70%);
-  border-radius: 50%;
-  pointer-events: none;
-  z-index: 0;
-}
 
 /* Recently viewed bar */
 .recent-bar {
@@ -497,8 +470,6 @@ async function confirmClearHistory() {
   overflow: hidden;
 }
 
-.recent-chip-emoji { flex-shrink: 0; font-size: 0.85rem; }
-
 .recent-chip-title {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -525,9 +496,7 @@ async function confirmClearHistory() {
   border: 1px solid var(--vs-border);
 }
 
-.fh-emoji { font-size: 1.1rem; line-height: 1.4; flex-shrink: 0; }
-
-.fh-body  { min-width: 0; }
+.fh-body  { min-width: 0; flex: 1; }
 
 .fh-movie {
   color: var(--vs-text);
@@ -548,6 +517,8 @@ async function confirmClearHistory() {
 }
 
 .fh-rating { color: #F59E0B; font-weight: 600; }
+
+.fh-date   { color: var(--vs-muted); font-size: 0.72rem; }
 
 .fh-empty {
   text-align: center;
