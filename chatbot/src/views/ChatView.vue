@@ -214,7 +214,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import AppHero from "../components/AppHero.vue";
 import MessageFeed from "../components/MessageFeed.vue";
 import API_BASE_URL from "../config.js";
@@ -238,6 +238,9 @@ const snackbar       = ref({ show: false, text: "", color: "success" });
 
 const viewedMovieIds = computed(() => new Set(history.value.map(i => String(i.movie_id))));
 
+let cleanupVP = () => {};
+onUnmounted(() => cleanupVP());
+
 function formatDate(iso) {
   if (!iso) return "";
   const d = new Date(iso);
@@ -249,6 +252,19 @@ function showSnack(text, color = "success") {
 }
 
 onMounted(async () => {
+  const vv = window.visualViewport;
+  if (vv) {
+    const update = () => {
+      const kbH = Math.max(0, window.innerHeight - vv.height);
+      document.documentElement.style.setProperty("--keyboard-height", `${kbH}px`);
+    };
+    vv.addEventListener("resize", update);
+    cleanupVP = () => {
+      vv.removeEventListener("resize", update);
+      document.documentElement.style.removeProperty("--keyboard-height");
+    };
+  }
+
   const storedUserId = localStorage.getItem("vs_user_id") || "";
   const storedToken = localStorage.getItem("vs_token") || "";
   const storedUsername = localStorage.getItem("vs_username") || "";
@@ -426,7 +442,8 @@ async function confirmClearHistory() {
 
 @media (max-width: 960px) {
   .chat-main {
-    height: 100dvh;
+    height: calc(100vh - var(--keyboard-height, 0px));
+    height: calc(100dvh - var(--keyboard-height, 0px));
     overflow: hidden;
   }
 
@@ -449,6 +466,10 @@ async function confirmClearHistory() {
     overflow: hidden;
     align-items: stretch !important;
     margin: 0 !important;
+  }
+
+  .recent-bar {
+    display: none;
   }
 }
 

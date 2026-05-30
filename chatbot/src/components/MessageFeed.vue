@@ -678,13 +678,17 @@ watch(() => props.loading, val => { if (val) scrollToBottom(); });
   .chat-card {
     flex: 1;
     min-height: 0;
+    display: flex !important;
+    flex-direction: column;
+    overflow: hidden;
   }
 
   .feed-scroll {
-    flex: 1;
+    flex: 1 !important;
     height: 0 !important;
     min-height: 0 !important;
-    overflow-y: auto;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
   }
 
   .bar-row     { grid-template-columns: 90px 1fr 36px; }

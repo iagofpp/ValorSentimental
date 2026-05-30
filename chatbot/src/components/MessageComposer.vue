@@ -104,10 +104,11 @@ defineEmits(["update:input", "analyze", "update:estrategia"]);
 @media (max-width: 960px) {
   .composer-card {
     flex-shrink: 0;
-    position: sticky;
-    bottom: 0;
-    z-index: 10;
     padding-bottom: env(safe-area-inset-bottom, 0px);
+    border-radius: 0 !important;
+    border-left: none !important;
+    border-right: none !important;
+    border-bottom: none !important;
   }
 }
 </style>
