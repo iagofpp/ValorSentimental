@@ -54,6 +54,7 @@ body { overflow-x: hidden; }
   --vs-section-bg:       transparent;
   --vs-card-shadow:      0 2px 16px rgba(102,126,234,0.1);
   --vs-glass-blur:       20px;
+  --vs-accent:           #667eea;
 }
 
 /* ─── Dark theme ──────────────────────────────── */
@@ -89,6 +90,7 @@ body { overflow-x: hidden; }
   --vs-section-alt:      transparent;
   --vs-section-bg:       transparent;
   --vs-card-shadow:      0 4px 24px rgba(0,0,0,0.25);
+  --vs-accent:           #d4af37;
   --vs-glass-blur:       24px;
 }
 

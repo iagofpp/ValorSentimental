@@ -430,7 +430,7 @@ const circomplexPositions = {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.1em;
-  color: #667eea;
+  color: var(--vs-accent);
 }
 
 .section-title {

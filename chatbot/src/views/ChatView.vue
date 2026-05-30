@@ -34,7 +34,7 @@
         </v-btn>
       </div>
 
-      <v-row align="start" class="mt-0">
+      <v-row align="start" class="mt-0 feed-row">
         <MessageFeed
           :messages="messages"
           :loading="loading"
@@ -422,6 +422,34 @@ async function confirmClearHistory() {
   margin: 0 auto;
   padding: 24px 20px 40px;
   position: relative;
+}
+
+@media (max-width: 960px) {
+  .chat-main {
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  .chat-main :deep(.v-main__wrap) {
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .chat-container {
+    height: 100%;
+    display: flex !important;
+    flex-direction: column;
+    overflow: hidden;
+    padding-bottom: 0 !important;
+  }
+
+  .feed-row {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    align-items: stretch !important;
+    margin: 0 !important;
+  }
 }
 
 

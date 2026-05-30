@@ -100,4 +100,14 @@ defineEmits(["update:input", "analyze", "update:estrategia"]);
   color: var(--vs-text) !important;
   font-size: 0.94rem;
 }
+
+@media (max-width: 960px) {
+  .composer-card {
+    flex-shrink: 0;
+    position: sticky;
+    bottom: 0;
+    z-index: 10;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+}
 </style>

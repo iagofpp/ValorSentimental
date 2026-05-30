@@ -1,5 +1,5 @@
 <template>
-  <v-col cols="12">
+  <v-col cols="12" class="feed-col">
     <v-card class="chat-card" rounded="xl" elevation="0">
       <v-card-text ref="feedEl" class="feed-scroll">
 
@@ -667,7 +667,26 @@ watch(() => props.loading, val => { if (val) scrollToBottom(); });
 }
 
 @media (max-width: 960px) {
-  .feed-scroll { height: auto; min-height: 320px; }
+  .feed-col {
+    height: 100%;
+    display: flex !important;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 0 !important;
+  }
+
+  .chat-card {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .feed-scroll {
+    flex: 1;
+    height: 0 !important;
+    min-height: 0 !important;
+    overflow-y: auto;
+  }
+
   .bar-row     { grid-template-columns: 90px 1fr 36px; }
   .poster-grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
 }
