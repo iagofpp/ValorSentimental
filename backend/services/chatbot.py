@@ -63,37 +63,24 @@ def _construir_prompt(
     emocion_dominante: str,
     modo_recomendacion: str,
     recomendaciones: list[dict],
-    emocion_previa: dict | None,
     pelicula_transicion: dict | None,
+    generos_historial: list[str],
 ) -> str:
-    """
-    Funcion que construye el prompt para la generacion de texto con Ollama.
-    Se le da contexto sobre el estado emocional actual, el modo de recomendacion, las recomendaciones, la emocion previa y la pelicula de transicion para que genere una respuesta empatica y explicativa.
-
-    Args: 
-        - emocion_dominante: El estado emocional actual del usuario.
-        - modo_recomendacion: El modo de recomendacion basado en la emocion.
-        - recomendaciones: Lista de peliculas recomendadas para el usuario.
-        - emocion_previa: El estado emocional anterior del usuario, si existe.
-        - pelicula_transicion: La pelicula vista entre el estado emocional anterior y el actual.
-    Returns:
-        - Un prompt de texto que se le puede pasar a Ollama para generar una respuesta.
-    """
     titulos_peliculas_top = [str(row.get("title", "")).strip() for row in recomendaciones[:3] if row.get("title")]
     titulos_peliculas_top_text = ", ".join(titulos_peliculas_top) if titulos_peliculas_top else "sin recomendaciones"
-    prev_emotion = emocion_previa.get("emotion") if emocion_previa else "ninguna"
     titulo_pelicula_transicion = ""
     if pelicula_transicion:
         titulo_pelicula_transicion = str(pelicula_transicion.get("title") or pelicula_transicion.get("movie_id") or "").strip()
+    generos_text = ", ".join(generos_historial) if generos_historial else "sin historial"
 
     return (
         "Eres un asistente de recomendaciones de peliculas. "
-        "Redacta una respuesta breve en espanol (maximo 3 frases), clara y empatica. "
+        "Redacta una respuesta breve en espanol (maximo 2 frases), clara y empatica. "
         "Incluye estado emocional actual, explicacion de por que el modo de recomendacion es ese, "
-        "y menciona una pelicula sugerida si existe. "
+        "y menciona solo una pelicula sugerida si existe. Si la emocion es negativa se prefieren peliculas conocidas, si es positiva desconocidas. "
         f"Estado actual: {emocion_dominante}. "
         f"Modo: {modo_recomendacion}. "
-        f"Emocion anterior: {prev_emotion}. "
+        f"Generos mas vistos por el usuario: {generos_text}. "
         f"Peliculas sugeridas: {titulos_peliculas_top_text}. "
         f"Pelicula asociada a transicion: {titulo_pelicula_transicion or 'ninguna'}."
     )
@@ -105,6 +92,7 @@ def generar_texto_chatbot(
     recomendaciones: list[dict],
     emocion_previa: dict | None,
     pelicula_transicion: dict | None,
+    generos_historial: list[str] | None = None,
 ) -> tuple[str, str]:
     """
     Funcion que genera el texto final a mostrar. Intenta usar Ollama en primera instancia,
@@ -133,8 +121,8 @@ def generar_texto_chatbot(
             emocion_dominante=emocion_dominante,
             modo_recomendacion=modo_recomendacion,
             recomendaciones=recomendaciones,
-            emocion_previa=emocion_previa,
             pelicula_transicion=pelicula_transicion,
+            generos_historial=generos_historial or [],
         )
 
         url = GROQ_CHAT_URL

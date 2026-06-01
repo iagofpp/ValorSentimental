@@ -16,7 +16,8 @@ from services.analisis_sentimientos import (
     calculo_arousal,
     estimar_arousal_emocion_es,
 )
-from services.recomendacion import recomendar_peliculas
+from services.recomendacion import recomendar_peliculas, obtener_historial_usuario
+from services.calculos import construir_perfil_usuario
 
 
 class AnalysisService:
@@ -106,12 +107,20 @@ class AnalysisService:
             if emocion_previa_vo else None
         )
 
+        history_rows = obtener_historial_usuario(user_id)
+        perfil = construir_perfil_usuario(self._movies_df, history_rows)
+        generos_historial = sorted(
+            perfil.ranking_generos.keys(),
+            key=lambda g: perfil.ranking_generos[g],
+        )[:5]
+
         chatbot_texto, chatbot_fuente = generar_texto_chatbot(
             emocion_dominante=emocion_dominante,
             modo_recomendacion=modo_recomendacion,
             recomendaciones=recomendaciones,
             emocion_previa=emocion_previa_dict,
             pelicula_transicion=pelicula_transicion,
+            generos_historial=generos_historial,
         )
 
         return ResultadoAnalisis(
