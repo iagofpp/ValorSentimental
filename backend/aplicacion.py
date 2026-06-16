@@ -46,6 +46,32 @@ _analysis_service = AnalysisService(_modelo, _movies_df, _media_rating_global)
 _dao = FachadaDAO.obtener_instancia()
 
 
+def _token_de_peticion() -> str:
+    """Obtiene el token de sesión de la cabecera Authorization, el body JSON o la query."""
+    auth = request.headers.get("Authorization", "")
+    if auth.startswith("Bearer "):
+        token = auth[len("Bearer "):].strip()
+        if token:
+            return token
+    payload = request.get_json(silent=True) or {}
+    token = str(payload.get("token", "")).strip()
+    if token:
+        return token
+    return str(request.args.get("token", "")).strip()
+
+
+def _usuario_autenticado():
+    """Devuelve el Usuario asociado al token de la petición, o None si no es válido.
+
+    El user_id se deriva siempre del token (no se confía en el que envíe el
+    cliente), garantizando el aislamiento de datos entre usuarios (RNF-01.6).
+    """
+    token = _token_de_peticion()
+    if not token:
+        return None
+    return _dao.usuario.obtener_por_token(token)
+
+
 # ------------------------------------------------------------------
 # Auth
 # ------------------------------------------------------------------
@@ -101,8 +127,12 @@ def change_password():
     if len(new_password) < 6:
         return jsonify({"error": "La nueva contraseña debe tener al menos 6 caracteres"}), 400
     usuario = _dao.usuario.obtener_por_token(token)
-    if not usuario or not _dao.usuario.actualizar_contraseña(usuario.id, new_password):
-        return jsonify({"error": "Contraseña actual incorrecta o sesión inválida"}), 401
+    if not usuario:
+        return jsonify({"error": "Sesión inválida"}), 401
+    if not _dao.usuario.verificar_contraseña(usuario.id, old_password):
+        return jsonify({"error": "La contraseña actual es incorrecta"}), 401
+    if not _dao.usuario.actualizar_contraseña(usuario.id, new_password):
+        return jsonify({"error": "No se pudo actualizar la contraseña"}), 500
     return jsonify({"ok": True})
 
 @app.route("/auth/verify", methods=["POST"])
@@ -158,9 +188,10 @@ def delete_account():
     usuario = _dao.usuario.obtener_por_token(token)
     if not usuario:
         return jsonify({"error": "Token inválido o cuenta no encontrada"}), 401
-    _dao.historial.borrar_por_usuario(usuario.id)
-    _dao.emocion.borrar_por_usuario(usuario.id)
-    _dao.usuario.eliminar(usuario.id)
+    # Borrado atómico: historial + emociones + cuenta en una única transacción.
+    # Si falla cualquier paso se revierte todo y la cuenta queda intacta.
+    if not _dao.eliminar_cuenta_completa(usuario.id):
+        return jsonify({"error": "No se pudo eliminar la cuenta; no se realizó ningún cambio"}), 500
     return jsonify({"ok": True, "deleted_user": usuario.username})
 
 
@@ -170,11 +201,13 @@ def delete_account():
 
 @app.route("/analizar", methods=["POST"])
 def analizar():
+    usuario = _usuario_autenticado()
+    if not usuario:
+        return jsonify({"error": "Sesión inválida o token ausente"}), 401
     payload = request.json or {}
     texto = payload.get("texto", "")
-    user_id = str(payload.get("user_id", "")).strip()
     estrategia = str(payload.get("estrategia") or "v1").strip().lower()
-    resultado = _analysis_service.analizar(texto, user_id, estrategia)
+    resultado = _analysis_service.analizar(texto, usuario.id, estrategia)
     return jsonify(dataclasses.asdict(resultado))
 
 
@@ -184,12 +217,15 @@ def analizar():
 
 @app.route("/historial/visto", methods=["POST"])
 def guardar_visto():
+    usuario = _usuario_autenticado()
+    if not usuario:
+        return jsonify({"error": "Sesión inválida o token ausente"}), 401
     payload = request.json or {}
-    user_id = str(payload.get("user_id", "")).strip()
+    user_id = usuario.id
     id_pelicula = str(payload.get("id_pelicula") or payload.get("movie_id") or "").strip()
 
-    if not user_id or not id_pelicula:
-        return jsonify({"error": "user_id y id_pelicula son obligatorios"}), 400
+    if not id_pelicula:
+        return jsonify({"error": "id_pelicula es obligatorio"}), 400
 
     momento_visionado = datetime.now(timezone.utc).isoformat()
     titulo_pelicula = str(payload.get("title", "")).strip()
@@ -243,17 +279,14 @@ def guardar_visto():
 
 @app.route("/historial", methods=["GET", "DELETE"])
 def obtener_historial():
+    usuario = _usuario_autenticado()
+    if not usuario:
+        return jsonify({"error": "Sesión inválida o token ausente"}), 401
+    user_id = usuario.id
+
     if request.method == "DELETE":
-        payload = request.json or {}
-        user_id = str(payload.get("user_id", "") or request.args.get("user_id", "")).strip()
-        if not user_id:
-            return jsonify({"error": "user_id es obligatorio"}), 400
         deleted = _dao.historial.borrar_por_usuario(user_id)
         return jsonify({"ok": True, "user_id": user_id, "deleted": deleted})
-
-    user_id = str(request.args.get("user_id", "")).strip()
-    if not user_id:
-        return jsonify({"error": "user_id es obligatorio"}), 400
 
     try:
         limit = int(request.args.get("limit", 30))
@@ -279,6 +312,8 @@ def _puntuacion_bayesiana(row: dict, media_global: float) -> float:
 
 @app.route("/peliculas/populares", methods=["GET"])
 def peliculas_populares():
+    if not _usuario_autenticado():
+        return jsonify({"error": "Sesión inválida o token ausente"}), 401
     try:
         limit = max(1, min(int(request.args.get("limit", 20)), 100))
     except ValueError:
@@ -304,6 +339,8 @@ def peliculas_populares():
 
 @app.route("/peliculas/buscar", methods=["GET"])
 def buscar_peliculas():
+    if not _usuario_autenticado():
+        return jsonify({"error": "Sesión inválida o token ausente"}), 401
     q = str(request.args.get("q", "")).strip().lower()
     if not q or len(q) < 2:
         return jsonify({"error": "El parámetro q debe tener al menos 2 caracteres"}), 400
@@ -337,15 +374,13 @@ def buscar_peliculas():
 @app.route("/onboarding/historial", methods=["POST"])
 def onboarding_historial():
     """Guarda un lote de películas ya vistas durante el onboarding del registro."""
+    usuario = _usuario_autenticado()
+    if not usuario:
+        return jsonify({"error": "Sesión inválida o token ausente"}), 401
     payload = request.json or {}
-    user_id = str(payload.get("user_id", "")).strip()
-    token = str(payload.get("token", "")).strip()
+    user_id = usuario.id
     peliculas = payload.get("peliculas", [])
 
-    if not user_id or not token:
-        return jsonify({"error": "user_id y token son obligatorios"}), 400
-    if not _dao.usuario.obtener_por_token(token):
-        return jsonify({"error": "Token inválido"}), 401
     if not isinstance(peliculas, list):
         return jsonify({"error": "peliculas debe ser una lista"}), 400
 

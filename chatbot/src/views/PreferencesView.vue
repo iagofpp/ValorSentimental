@@ -199,7 +199,9 @@ const theme  = useTheme();
 const isDark = computed(() => theme.global.current.value.dark);
 
 function toggleTheme() {
-  theme.global.name.value = isDark.value ? "vsLight" : "vsDark";
+  const next = isDark.value ? "vsLight" : "vsDark";
+  theme.global.name.value = next;
+  localStorage.setItem("vs_theme", next);
 }
 
 // ── Eliminar cuenta ─────────────────────────────────────────────────

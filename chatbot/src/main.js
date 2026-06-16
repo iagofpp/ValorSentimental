@@ -7,11 +7,13 @@ import { createVuetify } from "vuetify";
 import * as components from "vuetify/components";
 import * as directives from "vuetify/directives";
 
+const savedTheme = localStorage.getItem("vs_theme") || "vsLight";
+
 const vuetify = createVuetify({
   components,
   directives,
   theme: {
-    defaultTheme: "vsLight",
+    defaultTheme: savedTheme,
     themes: {
       vsLight: {
         dark: false,

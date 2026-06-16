@@ -252,10 +252,8 @@ async function finalizarOnboarding() {
   try {
     await fetch(`${API_BASE_URL}/onboarding/historial`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${_pendingToken}` },
       body: JSON.stringify({
-        user_id: _pendingUserId,
-        token: _pendingToken,
         peliculas: seleccionadas.value.map(p => ({
           movie_id: p.movie_id,
           titulo: p.titulo,

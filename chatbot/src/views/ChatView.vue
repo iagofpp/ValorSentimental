@@ -232,6 +232,13 @@ function showSnack(text, color = "success") {
   snackbar.value = { show: true, text, color };
 }
 
+// Cabeceras con el token de sesión. El backend deriva el user_id del token,
+// por lo que toda petición a datos del usuario debe ir autenticada.
+function authHeaders(extra = {}) {
+  const token = localStorage.getItem("vs_token") || "";
+  return { ...extra, Authorization: `Bearer ${token}` };
+}
+
 onMounted(async () => {
   const vv = window.visualViewport;
   if (vv) {
@@ -286,7 +293,7 @@ watch(estrategia, v => localStorage.setItem("vs_estrategia", v));
 watch(userId, async id => {
   if (!id) return;
   try {
-    const res  = await fetch(`${API_BASE_URL}/historial?user_id=${encodeURIComponent(id)}&limit=20`);
+    const res  = await fetch(`${API_BASE_URL}/historial?limit=20`, { headers: authHeaders() });
     const data = await res.json();
     history.value = data.items || [];
   } catch { history.value = []; }
@@ -301,8 +308,8 @@ async function analyze() {
   try {
     const res  = await fetch(`${API_BASE_URL}/analizar`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ texto: text, user_id: userId.value, estrategia: estrategia.value }),
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ texto: text, estrategia: estrategia.value }),
     });
     const data = await res.json();
     messages.value.push({
@@ -346,9 +353,8 @@ async function submitRating() {
   try {
     const res = await fetch(`${API_BASE_URL}/historial/visto`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({
-        user_id:      userId.value,
         movie_id:     String(movie.movieId),
         title:        movie.title     || "",
         emotion:      dominantEmotion || "",
@@ -380,10 +386,8 @@ async function saveAddViewed() {
   try {
     const res = await fetch(`${API_BASE_URL}/onboarding/historial`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({
-        user_id: userId.value,
-        token: localStorage.getItem("vs_token") || "",
         peliculas: addViewedSelection.value.map(p => ({
           movie_id: p.movie_id,
           titulo: p.titulo,
@@ -396,7 +400,7 @@ async function saveAddViewed() {
     closeAddViewedDialog();
     // Recargamos el historial para reflejar las nuevas películas
     try {
-      const hres = await fetch(`${API_BASE_URL}/historial?user_id=${encodeURIComponent(userId.value)}&limit=20`);
+      const hres = await fetch(`${API_BASE_URL}/historial?limit=20`, { headers: authHeaders() });
       const hdata = await hres.json();
       history.value = hdata.items || history.value;
     } catch { /* el historial se actualizará en la próxima carga */ }
@@ -413,8 +417,7 @@ async function confirmClearHistory() {
   try {
     const res = await fetch(`${API_BASE_URL}/historial`, {
       method: "DELETE",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ user_id: userId.value }),
+      headers: authHeaders({ "Content-Type": "application/json" }),
     });
     if (!res.ok) { showSnack("No se pudo borrar el historial.", "error"); return; }
     history.value = [];

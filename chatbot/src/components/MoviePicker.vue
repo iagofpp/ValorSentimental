@@ -103,6 +103,12 @@ const props = defineProps({
 
 const emit = defineEmits(["update:modelValue"]);
 
+// El catálogo requiere sesión: el backend valida el token de la petición.
+function authHeaders() {
+  const token = localStorage.getItem("vs_token") || "";
+  return { Authorization: `Bearer ${token}` };
+}
+
 const popularMovies = ref([]);
 const searchQuery = ref("");
 const searchResults = ref([]);
@@ -112,7 +118,7 @@ onMounted(cargarPopulares);
 
 async function cargarPopulares() {
   try {
-    const res = await fetch(`${API_BASE_URL}/peliculas/populares?limit=20`);
+    const res = await fetch(`${API_BASE_URL}/peliculas/populares?limit=20`, { headers: authHeaders() });
     if (res.ok) {
       const data = await res.json();
       popularMovies.value = data.items || [];
@@ -131,7 +137,7 @@ function onSearchInput() {
   searchTimer = setTimeout(async () => {
     try {
       const q = encodeURIComponent(searchQuery.value.trim());
-      const res = await fetch(`${API_BASE_URL}/peliculas/buscar?q=${q}&limit=15`);
+      const res = await fetch(`${API_BASE_URL}/peliculas/buscar?q=${q}&limit=15`, { headers: authHeaders() });
       if (res.ok) {
         const data = await res.json();
         searchResults.value = data.items || [];

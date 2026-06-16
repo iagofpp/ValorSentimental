@@ -94,6 +94,17 @@ class UsuarioDao:
         except Exception:
             return False
 
+    def verificar_contraseña(self, user_id: str, contraseña: str) -> bool:
+        """Comprueba que `contraseña` coincide con el hash almacenado del usuario."""
+        with self.obtener_conexion() as con:
+            row = con.execute(
+                "SELECT password_hash FROM Usuarios WHERE id = ?",
+                (user_id,),
+            ).fetchone()
+        if not row:
+            return False
+        return check_password_hash(row["password_hash"], contraseña)
+
     def actualizar_contraseña(self, user_id: str, contraseña_nueva: str) -> bool:
         try:
             with self.obtener_conexion() as con:
