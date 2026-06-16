@@ -1,54 +1,27 @@
 <template>
   <v-main class="chat-main">
     <v-container fluid class="chat-container">
-      <AppHero
-        :username="username"
-        :history-count="history.length"
-        @show-history="fullHistoryDialog = true"
-      />
+      <div class="chat-shell">
+        <AppHero
+          :username="username"
+          :history-count="history.length"
+          @show-history="fullHistoryDialog = true"
+          @add-viewed="openAddViewedDialog"
+        />
 
-      <!-- Recently viewed bar -->
-      <div v-if="history.length" class="recent-bar mb-3">
-        <span class="recent-label">
-          <v-icon size="13" class="mr-1">mdi-history</v-icon>
-          Visto recientemente
-        </span>
-        <div class="recent-chips">
-          <div
-            v-for="item in history.slice(0, 3)"
-            :key="item.id"
-            class="recent-chip"
-          >
-            <span class="recent-chip-title">{{ item.titulo || item.movie_id }}</span>
-            <span v-if="item.valoracion != null" class="recent-chip-rating">{{ item.valoracion }}★</span>
-          </div>
-        </div>
-        <v-btn
-          size="x-small"
-          variant="text"
-          color="primary"
-          class="ml-2 flex-shrink-0"
-          @click="fullHistoryDialog = true"
-        >
-          Ver todo
-        </v-btn>
-      </div>
-
-      <v-row align="start" class="mt-0 feed-row">
         <MessageFeed
           :messages="messages"
           :loading="loading"
           :input="input"
           :estrategia="estrategia"
           :viewed-movie-ids="viewedMovieIds"
-          :followup-by-cycle="followupByCycle"
           @update:input="input = $event"
           @analyze="analyze"
           @mark-viewed="markAsViewed"
           @update:estrategia="estrategia = $event"
           @quick-fill="input = $event"
         />
-      </v-row>
+      </div>
     </v-container>
 
     <!-- Rating Dialog -->
@@ -91,45 +64,6 @@
       </v-card>
     </v-dialog>
 
-    <!-- Post-Viewing Dialog -->
-    <v-dialog v-model="postDialog.open" max-width="460" persistent>
-      <v-card class="dialog-card" rounded="xl" elevation="24">
-        <v-card-title class="dialog-title pa-5 pb-3">
-          <v-icon color="teal-darken-1" size="20" class="mr-2">mdi-emoticon-happy-outline</v-icon>
-          ¿Cómo te sientes ahora?
-        </v-card-title>
-        <v-card-text class="px-5 pb-2">
-          <p class="dialog-subtitle mb-4">
-            Después de ver
-            <strong :style="{ color: 'var(--vs-text)' }">{{ postDialog.movieTitle }}</strong>,
-            cuéntame cómo estás.
-          </p>
-          <v-textarea
-            v-model="postDialog.text"
-            variant="outlined"
-            color="teal-darken-1"
-            rows="3"
-            placeholder="Ej: me siento mucho mejor, más tranquilo y relajado..."
-            auto-grow
-            hide-details
-          />
-        </v-card-text>
-        <v-card-actions class="px-5 pb-4 pt-3">
-          <v-spacer />
-          <v-btn variant="text" color="blue-grey" @click="cancelPost">Omitir</v-btn>
-          <v-btn
-            color="teal-darken-1"
-            variant="flat"
-            rounded="lg"
-            :disabled="!postDialog.text.trim()"
-            @click="submitPost"
-          >
-            Enviar
-          </v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
-
     <!-- Full History Dialog -->
     <v-dialog v-model="fullHistoryDialog" max-width="500" scrollable>
       <v-card class="dialog-card" rounded="xl" elevation="24">
@@ -167,7 +101,48 @@
             Borrar todo
           </v-btn>
           <v-spacer />
+          <v-btn
+            variant="tonal"
+            color="primary"
+            size="small"
+            @click="fullHistoryDialog = false; openAddViewedDialog()"
+          >
+            <v-icon size="16" class="mr-1">mdi-movie-plus-outline</v-icon>
+            Añadir
+          </v-btn>
           <v-btn variant="text" color="blue-grey" @click="fullHistoryDialog = false">Cerrar</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+
+    <!-- Add Viewed Movies Dialog -->
+    <v-dialog v-model="addViewedDialog" max-width="500" scrollable persistent>
+      <v-card class="dialog-card" rounded="xl" elevation="24">
+        <v-card-title class="dialog-title pa-5 pb-2">
+          <v-icon color="primary" size="20" class="mr-2">mdi-movie-plus-outline</v-icon>
+          Marcar películas vistas
+        </v-card-title>
+        <v-card-text class="px-5 pb-2">
+          <p class="dialog-subtitle mb-4">
+            Añade películas que ya hayas visto para que el recomendador aprenda mejor tus gustos.
+          </p>
+          <MoviePicker v-model="addViewedSelection" :viewed-ids="viewedMovieIdList" />
+        </v-card-text>
+        <v-card-actions class="px-5 pb-4 pt-1">
+          <v-spacer />
+          <v-btn variant="text" color="blue-grey" :disabled="addViewedLoading" @click="closeAddViewedDialog">
+            Cancelar
+          </v-btn>
+          <v-btn
+            color="primary"
+            variant="flat"
+            rounded="lg"
+            :loading="addViewedLoading"
+            :disabled="!addViewedSelection.length"
+            @click="saveAddViewed"
+          >
+            Guardar{{ addViewedSelection.length ? ` (${addViewedSelection.length})` : '' }}
+          </v-btn>
         </v-card-actions>
       </v-card>
     </v-dialog>
@@ -217,6 +192,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import AppHero from "../components/AppHero.vue";
 import MessageFeed from "../components/MessageFeed.vue";
+import MoviePicker from "../components/MoviePicker.vue";
 import API_BASE_URL from "../config.js";
 
 const messages    = ref([]);
@@ -226,17 +202,20 @@ const userId      = ref("");
 const username    = ref("");
 const history     = ref([]);
 const estrategia  = ref(localStorage.getItem("vs_estrategia") || "v1");
-const followupByCycle    = ref({});
 const clearHistoryLoading = ref(false);
 
 const pendingViewOp  = ref(null);
 const fullHistoryDialog  = ref(false);
 const ratingDialog   = ref({ open: false, value: 3, movieTitle: "" });
-const postDialog     = ref({ open: false, text: "", movieTitle: "", cycleId: null, movieId: null, movieTitleFull: "" });
 const confirmClearDialog = ref(false);
 const snackbar       = ref({ show: false, text: "", color: "success" });
 
+const addViewedDialog    = ref(false);
+const addViewedSelection = ref([]);
+const addViewedLoading   = ref(false);
+
 const viewedMovieIds = computed(() => new Set(history.value.map(i => String(i.movie_id))));
+const viewedMovieIdList = computed(() => history.value.map(i => String(i.movie_id)));
 
 let cleanupVP = () => {};
 onUnmounted(() => cleanupVP());
@@ -327,10 +306,7 @@ async function analyze() {
       arousalActual:        data.arousal_actual        ?? null,
       estrategia:           data.estrategia            || estrategia.value,
       debugRecommendation:  data.debug_recomendacion   || {},
-      previousEmotion:      data.emocion_anterior      || null,
-      transitionMovie:      data.pelicula_transicion   || null,
       recommendationMode:   data.modo_recomendacion    || "similar",
-      recommendationCycleId:data.ciclo_recomendacion_id || null,
       recommendations:      data.recomendaciones       || [],
     });
   } catch {
@@ -340,9 +316,9 @@ async function analyze() {
   }
 }
 
-function markAsViewed(movie, dominantEmotion, sourceText, recommendationCycleId) {
+function markAsViewed(movie, dominantEmotion, sourceText) {
   if (!userId.value) return;
-  pendingViewOp.value = { movie, dominantEmotion, sourceText, recommendationCycleId };
+  pendingViewOp.value = { movie, dominantEmotion, sourceText };
   ratingDialog.value  = { open: true, value: 3, movieTitle: movie.title || "" };
 }
 
@@ -353,7 +329,7 @@ function cancelRating() {
 
 async function submitRating() {
   if (!pendingViewOp.value) return;
-  const { movie, dominantEmotion, sourceText, recommendationCycleId } = pendingViewOp.value;
+  const { movie, dominantEmotion, sourceText } = pendingViewOp.value;
   const rating = ratingDialog.value.value;
   ratingDialog.value.open = false;
   pendingViewOp.value     = null;
@@ -374,39 +350,52 @@ async function submitRating() {
     const saved = await res.json();
     history.value = [saved, ...history.value].slice(0, 20);
     showSnack("¡Película guardada en tu historial!");
-    postDialog.value = {
-      open: true, text: "",
-      movieTitle:    movie.title || "",
-      cycleId:       recommendationCycleId,
-      movieId:       String(movie.movieId),
-      movieTitleFull:movie.title || "",
-    };
   } catch { showSnack("Error de conexión.", "error"); }
 }
 
-function cancelPost() { postDialog.value.open = false; }
+function openAddViewedDialog() {
+  if (!userId.value) { showSnack("Inicia sesión para añadir películas.", "error"); return; }
+  addViewedSelection.value = [];
+  addViewedDialog.value = true;
+}
 
-async function submitPost() {
-  const { text, cycleId, movieId, movieTitleFull } = postDialog.value;
-  postDialog.value.open = false;
-  if (!text.trim() || !cycleId) return;
+function closeAddViewedDialog() {
+  addViewedDialog.value = false;
+  addViewedSelection.value = [];
+}
+
+async function saveAddViewed() {
+  if (!addViewedSelection.value.length || !userId.value) return;
+  addViewedLoading.value = true;
   try {
-    const res = await fetch(`${API_BASE_URL}/recomendacion/seguimiento`, {
+    const res = await fetch(`${API_BASE_URL}/onboarding/historial`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        user_id:                  userId.value,
-        ciclo_recomendacion_id:   cycleId,
-        movie_id:                 movieId,
-        title:                    movieTitleFull,
-        texto_post:               text.trim(),
+        user_id: userId.value,
+        token: localStorage.getItem("vs_token") || "",
+        peliculas: addViewedSelection.value.map(p => ({
+          movie_id: p.movie_id,
+          titulo: p.titulo,
+          genero: p.genero,
+        })),
       }),
     });
-    if (!res.ok) return;
-    const data = await res.json();
-    followupByCycle.value = { ...followupByCycle.value, [String(cycleId)]: data };
-    showSnack("Seguimiento registrado.");
-  } catch { /* silent */ }
+    if (!res.ok) { showSnack("No se pudieron guardar las películas.", "error"); return; }
+    const count = addViewedSelection.value.length;
+    closeAddViewedDialog();
+    // Recargamos el historial para reflejar las nuevas películas
+    try {
+      const hres = await fetch(`${API_BASE_URL}/historial?user_id=${encodeURIComponent(userId.value)}&limit=20`);
+      const hdata = await hres.json();
+      history.value = hdata.items || history.value;
+    } catch { /* el historial se actualizará en la próxima carga */ }
+    showSnack(count === 1 ? "Película añadida a tu historial." : `${count} películas añadidas a tu historial.`);
+  } catch {
+    showSnack("Error de conexión.", "error");
+  } finally {
+    addViewedLoading.value = false;
+  }
 }
 
 async function confirmClearHistory() {
@@ -429,109 +418,44 @@ async function confirmClearHistory() {
 </script>
 
 <style scoped>
+/* Full-screen app layout: fills the viewport on desktop and mobile.
+   --keyboard-height (set from visualViewport) keeps the input visible
+   when the on-screen keyboard opens on phones. */
 .chat-main {
-  min-height: 100vh;
+  height: calc(100vh - var(--keyboard-height, 0px));
+  height: calc(100dvh - var(--keyboard-height, 0px));
+  overflow: hidden;
+}
+
+.chat-main :deep(.v-main__wrap) {
+  height: 100%;
+  overflow: hidden;
 }
 
 .chat-container {
-  max-width: 1000px;
-  margin: 0 auto;
-  padding: 24px 20px 40px;
+  max-width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   position: relative;
 }
 
-@media (max-width: 960px) {
-  .chat-main {
-    height: calc(100vh - var(--keyboard-height, 0px));
-    height: calc(100dvh - var(--keyboard-height, 0px));
-    overflow: hidden;
-  }
-
-  .chat-main :deep(.v-main__wrap) {
-    height: 100%;
-    overflow: hidden;
-  }
-
-  .chat-container {
-    height: 100%;
-    display: flex !important;
-    flex-direction: column;
-    overflow: hidden;
-    padding-bottom: 0 !important;
-  }
-
-  .feed-row {
-    flex: 1;
-    min-height: 0;
-    overflow: hidden;
-    align-items: stretch !important;
-    margin: 0 !important;
-  }
-
-  .recent-bar {
-    display: none;
-  }
-}
-
-
-/* Recently viewed bar */
-.recent-bar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 14px;
-  background: var(--vs-panel);
-  border: 1px solid var(--vs-border);
-  border-radius: 12px;
-  overflow: hidden;
-}
-
-.recent-label {
-  font-size: 0.7rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
-  color: var(--vs-muted);
-  display: flex;
-  align-items: center;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.recent-chips {
-  display: flex;
-  gap: 6px;
-  overflow: hidden;
+/* Single unified chat window: top bar + feed + composer share one panel
+   that spans the entire screen. */
+.chat-shell {
   flex: 1;
-}
-
-.recent-chip {
+  min-height: 0;
   display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 10px;
-  background: var(--vs-movie-bg);
-  border: 1px solid var(--vs-border);
-  border-radius: 999px;
-  font-size: 0.75rem;
-  white-space: nowrap;
-  max-width: 200px;
+  flex-direction: column;
+  background: var(--vs-panel);
   overflow: hidden;
+  backdrop-filter: blur(var(--vs-glass-blur)) saturate(120%);
+  -webkit-backdrop-filter: blur(var(--vs-glass-blur)) saturate(120%);
 }
 
-.recent-chip-title {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: var(--vs-text);
-  font-weight: 500;
-}
-
-.recent-chip-rating {
-  color: #F59E0B;
-  font-weight: 600;
-  font-size: 0.7rem;
-  flex-shrink: 0;
-}
 
 /* Full history dialog */
 .fh-item {

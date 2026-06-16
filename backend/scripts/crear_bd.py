@@ -28,7 +28,7 @@ def main() -> int:
     iniciar_historial_usuario()
 
     print(f"BD creada/verificada: {db_path}")
-    print("Tablas: Usuarios, Peliculas, Emociones, Historial_Peliculas, Ciclo_Recomendacion")
+    print("Tablas: Usuarios, Peliculas, Emociones, Historial_Peliculas")
     return 0
 
 

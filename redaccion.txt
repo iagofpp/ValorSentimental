@@ -1,0 +1,69 @@
+Requisitos Funcionais:
+
+RF-01 -Autenticación de usuarios
+
+O sistema debe permitir o rexistro de novos usuarios proporcionando un nome de usuario único e un contrasinal. No momento do rexistro, o contrasinal almacénase de forma segura mediante hashing, de modo que en ningún momento se persiste en texto plano. Para o inicio de sesión, o usuario facilita as súas credenciais e o sistema, tras verificalas, emite un token de autenticación que identifica a sesión activa e que debe acompañar a todas as peticións posteriores que requiran autorización. O sistema tamén debe permitir o peche de sesión explícito, invalidando o token activo, así como a modificación do contrasinal da conta, proceso que require confirmar o contrasinal actual antes de establecer o novo.
+
+Prioridade: Alta
+
+RF-02 -Onboarding inicial
+
+Inmediatamente despois de completar o rexistro, o sistema debe guiar ao usuario por un proceso de onboarding no que se lle ofrece a posibilidade de declarar películas que xa visionou con anterioridade. Para iso, o usuario dispón dun buscador que lle permite localizar títulos polo seu nome e marcaros como vistos, podendo repetir a operación tantas veces como desexe antes de rematar o proceso. Cada película marcada durante o onboarding incorpórase ao historial de visionado do usuario e os seus xéneros asociados contabilízanse para comezar a construír a zona de confort. Desta forma, o perfil inicial non parte dun estado baleiro, o que mellora de forma significativa a calidade das recomendacións dende a primeira interacción. No caso de que o usuario omita este paso ou non marque ningunha película, o sistema non dispón de información persoal de partida e, polo tanto, as recomendacións iniciais baséanse exclusivamente na puntuación global das películas contida no dataset, priorizando aquelas con maior valoración media segundo as opinións recollidas.
+
+Prioridade: Media
+
+RF-03 Análise do estado emocional
+
+O sistema debe recibir un texto libre introducido polo usuario a través do teclado e inferir, de forma automática, o seu estado emocional a partir do contido dese texto. Para realizar esta inferencia emprégase o modelo robertuito, dispoñible en Hugging Face, que segue unha arquitectura baseada en RoBERTa. Este transformador foi adestrado con máis de 500 millóns de tweets en español, o que o fai especialmente axeitado para analizar linguaxe informal e expresiva como a que adoita aparecer nunha conversa sobre estados de ánimo. O modelo cárgase de forma local a través da librería pysentimiento, garantindo que o texto do usuario non se envía en ningún momento a servizos externos durante esta fase.
+
+A saída do modelo é un vector de seis valores no rango [0,1], onde cada valor indica a probabilidade de que o texto exprima cada unha das seis emocións básicas definidas por Ekman: alegría, tristeza, medo, enfado, sorpresa e asco. A suma dos seis valores é sempre igual a 1, polo que o vector pode interpretarse como unha distribución de probabilidade sobre as emocións. Este vector constitúe a entrada principal dos tres algoritmos de recomendación implementados no sistema. No caso particular do terceiro algoritmo, o vector emocional ten un papel central: os seis valores mapeanse ao espazo bidimensional do modelo circunflexo de Russell, obtendo así dous valores contínuos —arousal e valencia— que sitúan o estado emocional do usuario nun plano afectivo e que orientan a selección das películas recomendadas cara a estados emocionais complementarios ou afíns segundo a lóxica dese modelo.
+
+Prioridade: Alta
+
+RF-04 Recomendación de películas
+
+O sistema debe xerar recomendacións de películas combinando o estado emocional detectado na entrada do usuario co seu historial de visualizacións. En caso de que o historial estea baleiro, o sistema cae nunha estratexia de recomendación baseada exclusivamente na puntuación global das películas do dataset, como se describe en RF-02. Cando existe historial, a recomendación realízase mediante un dos tres algoritmos implementados no sistema, que difiren na forma en que integran a información emocional e o perfil do usuario.
+
+O primeiro algoritmo basea a recomendación nos xéneros cinematográficos. A partir do historial de visionado, calcúlase a frecuencia con que o usuario consumiu cada xénero, obtendo así a denominada zona de confort. Esta distribución pondera as películas candidatas segundo a compatibilidade entre os seus xéneros e as emocións activas do usuario nese momento, favorecendo aqueles xéneros que historicamente estiveron asociados a emocións similares.
+
+O segundo algoritmo emprega filtrado colaborativo baseado en usuarios. Identifica usuarios con perfís de visionado similares ao do usuario activo e extrae as películas mellor valoradas por ese grupo de usuarios afíns que o usuario activo aínda non viu, asumindo que preferencias compartidas no pasado son un indicador de compatibilidade futura.
+
+O terceiro algoritmo traballa directamente co espazo afectivo derivado do modelo circunflexo de Russell. Os valores de arousal e valencia obtidos do vector emocional (RF-03) úsanse para seleccionar películas cuxa valencia e activación, inferidas a través dos seus xéneros, se aproximen á zona afectiva do usuario, permitindo recomendar contido que reforce ou contrareste o seu estado emocional de forma intencionada.
+
+En todos os casos, as películas pertencentes ao historial de visionado do usuario quedan excluídas da selección de candidatos, garantindo que as recomendacións son sempre títulos non vistos polo usuario.
+
+Prioridade: Alta
+
+RF-05 Resposta do chat conversacional
+
+O sistema debe xerar, para cada entrada do usuario, un texto de resposta en linguaxe natural que sexa empático e contextualmente coherente co estado emocional detectado. Esta resposta debe recoñecer a emoción identificada, mencionar algunha das películas recomendadas e ofrecer unha breve xustificación de por que esa película resulta adecuada para o momento emocional do usuario.
+
+Para xerar este texto, o sistema constrúe un prompt que encapsula a emoción detectada, o conteo de xéneros consumidos polo usuario e as películas recomendadas, e envía ese prompt á API de Groq. Groq actúa como motor de inferencia de linguaxe, sendo capaz de producir respostas fluídas e personalizadas a partir do contexto proporcionado. Desta forma, dúas entradas con emocións distintas ou perfís de usuario distintos producirán respostas diferentes, adaptadas á situación concreta de cada caso.
+
+En caso de que a chamada á API de Groq falle por calquera motivo —indispoñibilidade do servizo, tempo de resposta excesivo ou erro na petición—, o sistema debe continuar funcionando mediante un mecanismo de fallback: xérase un texto xenérico predefinido que indica a emoción detectada e as películas recomendadas sen entrar en xustificacións elaboradas, garantindo que o usuario recibe sempre unha resposta coherente independentemente do estado do servizo externo.
+
+Prioridade: Media
+
+RF-06 Rexistro do historial de visionado
+
+O sistema debe permitir ao usuario marcar calquera película do catálogo como xa visionada. No momento en que se rexistra ese visionado, os xéneros cinematográficos asociados á película incorpóranse ao perfil do usuario, actualizando a distribución de frecuencias de xéneros que define a súa zona de confort. Este proceso é acumulativo: cada novo visionado engade peso aos xéneros presentes nesa película, de modo que o perfil evoluciona de forma continua á medida que o usuario interactúa co sistema.
+
+Ademais do rexistro do visionado, o sistema debe permitir ao usuario asignar á película unha valoración numérica nun rango do 1 ao 5. Esta puntuación persoal substitúe, a efectos do algoritmo de recomendación para ese usuario concreto, a valoración global que figura no dataset, que representa a media das opinións de todos os usuarios do conxunto de datos. Desta forma, as preferencias individuais do usuario teñen un peso maior que a popularidade xeral da película á hora de orientar as futuras recomendacións, permitindo que o sistema se adapte progresivamente ao gusto particular de cada persoa.
+
+Prioridade: Alta
+
+RF-07 Catálogo e buscador
+
+O sistema debe ofrecer un catálogo que recolla todas as películas dispoñibles no dataset, permitindo ao usuario exploralas e consultar os seus detalles básicos. Complementariamente, o sistema debe incorporar unha funcionalidade de busca por título que devolva resultados de forma inmediata conforme o usuario escribe, facilitando a localización rápida de películas concretas sen necesidade de percorrer o catálogo completo.
+
+Esta funcionalidade resulta especialmente relevante durante o proceso de onboarding (RF-02), onde o usuario emprega o buscador para identificar e marcar as películas que xa visionou con anterioridade ao rexistro. Con todo, o buscador non queda restrinxido ao onboarding: o usuario pode utilizalo en calquera momento da sesión para localizar títulos que queira marcar como vistos ou aos que queira asignar unha valoración, contribuíndo así de forma continua á actualización do seu perfil de preferencias.
+
+Prioridade: Baixa
+
+RF-08: Póster de películas
+
+O sistema debe recuperar e mostrar a imaxe de portada das películas que aparecen nas recomendacións do chat. Para iso, realízase unha consulta á API de OMDB (The Open Movie Database), que ofrece información detallada sobre filmes e inclúe a URL do seu póster oficial. O dataset empregado polo sistema utiliza o mesmo identificador unívoco que OMDB para referenciar cada película, o que permite construír a consulta de forma directa e sen necesidade de realizar procesos de correspondencia ou desambiguación entre identificadores de distintas fontes.
+
+En caso de que a consulta á API non devolva un póster para unha película concreta, ou de que o servizo non estea dispoñible nun momento dado, o sistema debe mostrar unha imaxe de substitución xenérica, evitando que a ausencia de póster afecte á presentación visual do chat.
+
+Prioridade: Baixa

@@ -31,16 +31,6 @@ classDiagram
         +visto_en str
     }
 
-    class CicloRecomendacion {
-        +id int
-        +user_id str
-        +emocion_pre_id int
-        +estrategia int
-        +creado_en str
-        +pelicula_id str
-        +emocion_post_id int
-    }
-
     class EmocionVO {
         +id int
         +emocion str
@@ -90,11 +80,6 @@ classDiagram
         +obtener_conexion() Connection
     }
 
-    class CicloDao {
-        -bd ConexionBD
-        +obtener_conexion() Connection
-    }
-
     EmocionVO "1" <-- "1" Emocion : convierte desde
     PeliculaVistaVO "1" --> "1" HistorialPelicula : basado en
     PeliculaVistaVO "1" --> "1" Pelicula : contiene datos de
@@ -103,5 +88,4 @@ classDiagram
     PeliculaDao "1" --> "*" Pelicula : gestiona CRUD
     EmocionDao "1" --> "*" Emocion : gestiona CRUD
     HistorialDao "1" --> "*" HistorialPelicula : gestiona CRUD
-    CicloDao "1" --> "*" CicloRecomendacion : gestiona CRUD
 ```

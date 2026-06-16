@@ -1,7 +1,6 @@
 from dao.usuario_dao import UsuarioDao
 from dao.pelicula_dao import PeliculaDAO
 from dao.emocion_dao import EmocionDAO
-from dao.ciclo_dao import CicloDAO
 from dao.historial_dao import HistorialDAO
 
 
@@ -22,7 +21,6 @@ class FachadaDAO:
         self.usuario = UsuarioDao()
         self.pelicula = PeliculaDAO()
         self.emocion = EmocionDAO()
-        self.ciclo = CicloDAO()
         self.historial = HistorialDAO()
         self._initialized = True
 

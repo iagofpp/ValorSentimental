@@ -1,17 +1,22 @@
 <template>
-  <v-sheet class="hero pa-5 mb-4" rounded="xl" elevation="0">
+  <header class="hero">
     <div class="hero-inner">
-      <div class="hero-brand">
-        <div class="hero-icon" title="Volver al inicio" role="button" @click="router.push('/')">
-          <v-icon size="24" color="amber-darken-1">mdi-movie-open-play-outline</v-icon>
-        </div>
-        <div>
-          <p class="kicker">Recomendador emocional de cine</p>
-          <h1 class="hero-title">Valor Sentimental</h1>
-        </div>
+      <div class="hero-brand" title="Volver al inicio" role="button" @click="router.push('/')">
+        <v-icon color="primary" size="22">mdi-movie-open-play-outline</v-icon>
+        <span class="brand-title">Valor Sentimental</span>
       </div>
 
       <div class="hero-controls">
+        <v-btn
+          icon
+          size="small"
+          variant="text"
+          title="Marcar películas vistas"
+          @click="$emit('add-viewed')"
+        >
+          <v-icon size="18">mdi-movie-plus-outline</v-icon>
+        </v-btn>
+
         <v-btn
           v-if="historyCount > 0"
           icon
@@ -80,10 +85,7 @@
       </v-card>
     </v-dialog>
 
-    <p class="hero-subtitle">
-      Cuéntame cómo te sientes y te recomendaré la película perfecta para tu estado de ánimo.
-    </p>
-  </v-sheet>
+  </header>
 </template>
 
 <script setup>
@@ -97,7 +99,7 @@ defineProps({
   historyCount: { type: Number, default: 0 },
 });
 
-defineEmits(["show-history"]);
+defineEmits(["show-history", "add-viewed"]);
 
 const router      = useRouter();
 const theme       = useTheme();
@@ -141,26 +143,12 @@ async function confirmDelete() {
 
 <style scoped>
 .hero {
-  position: relative;
-  overflow: hidden;
-  border: 1.5px solid var(--vs-border);
-  background: var(--vs-hero-bg);
-  box-shadow: var(--vs-hero-shadow);
-  backdrop-filter: blur(var(--vs-glass-blur)) saturate(150%);
-  -webkit-backdrop-filter: blur(var(--vs-glass-blur)) saturate(150%);
-}
-
-.hero::before {
-  content: '';
-  position: absolute;
-  top: -60%;
-  right: -5%;
-  width: 260px;
-  height: 260px;
-  background: radial-gradient(circle, rgba(102,126,234,0.12) 0%, transparent 70%);
-  border-radius: 50%;
-  pointer-events: none;
-  animation: liquidFloat 10s ease-in-out infinite;
+  flex-shrink: 0;
+  padding: 14px 24px;
+  background: var(--vs-panel);
+  backdrop-filter: blur(var(--vs-glass-blur));
+  -webkit-backdrop-filter: blur(var(--vs-glass-blur));
+  border-bottom: 1px solid var(--vs-border);
 }
 
 .hero-inner {
@@ -168,70 +156,31 @@ async function confirmDelete() {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  position: relative;
-  z-index: 1;
 }
 
 .hero-brand {
   display: flex;
   align-items: center;
-  gap: 14px;
-}
-
-.hero-icon {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  background: rgba(212,175,55,0.1);
-  border: 1px solid rgba(212,175,55,0.25);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
+  gap: 9px;
   cursor: pointer;
-  transition: background 0.2s ease, transform 0.2s ease;
+  transition: opacity 0.2s ease;
 }
 
-.hero-icon:hover {
-  background: rgba(212,175,55,0.18);
-  transform: scale(1.05);
-}
+.hero-brand:hover { opacity: 0.8; }
 
-.hero-controls {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-shrink: 0;
-}
-
-.kicker {
-  margin: 0;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  font-size: 0.68rem;
-  font-weight: 700;
-  color: var(--vs-gold);
-  opacity: 0.9;
-}
-
-.hero-title {
-  margin: 4px 0 0;
+.brand-title {
   font-family: "Fraunces", serif;
-  font-size: clamp(1.4rem, 3.5vw, 2rem);
-  line-height: 1.2;
+  font-size: 1.1rem;
   font-weight: 700;
   color: var(--vs-text);
   letter-spacing: -0.01em;
 }
 
-.hero-subtitle {
-  margin: 14px 0 0;
-  max-width: 72ch;
-  color: var(--vs-muted);
-  line-height: 1.6;
-  font-size: 0.92rem;
-  position: relative;
-  z-index: 1;
+.hero-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
 }
 
 .user-chip {
@@ -242,7 +191,7 @@ async function confirmDelete() {
 }
 
 @media (max-width: 600px) {
-  .hero-inner { flex-wrap: wrap; }
-  .hero-subtitle { font-size: 0.85rem; }
+  .hero { padding: 12px 16px; }
+  .brand-title { font-size: 1rem; }
 }
 </style>

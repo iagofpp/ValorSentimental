@@ -28,16 +28,6 @@ classDiagram
         +texto_sesion str
         +visto_en str
     }
-    class CicloRecomendacion {
-        +id int
-        +user_id str
-        +emocion_pre_id int
-        +estrategia int
-        +creado_en str
-        +pelicula_id str
-        +emocion_post_id int
-    }
-
     %% ── Value Objects ─────────────────────────────────────────────
     class EmocionVO {
         <<frozen>>
@@ -76,7 +66,6 @@ classDiagram
         +valencia_dominante str
         +recomendaciones list
         +chatbot_texto str
-        +ciclo_recomendacion_id int
     }
 
     %% ── Infraestructura BD ────────────────────────────────────────
@@ -95,7 +84,6 @@ classDiagram
         +usuario UsuarioDao
         +pelicula PeliculaDAO
         +emocion EmocionDAO
-        +ciclo CicloDAO
         +historial HistorialDAO
         +obtener_instancia() FachadaDAO
     }
@@ -114,11 +102,6 @@ classDiagram
         +añadir(...) Emocion
         +obtener_ultima(user_id) Emocion
         +obtener_por_usuario(user_id, limit) list
-    }
-    class CicloDAO {
-        +crear(...) CicloRecomendacion
-        +obtener_por_id(id, user_id) CicloRecomendacion
-        +cerrar_ciclo(...) void
     }
     class HistorialDAO {
         +añadir_pelicula(...) HistorialPelicula
@@ -155,20 +138,17 @@ classDiagram
     FachadaDAO --> UsuarioDao
     FachadaDAO --> PeliculaDAO
     FachadaDAO --> EmocionDAO
-    FachadaDAO --> CicloDAO
     FachadaDAO --> HistorialDAO
 
     UsuarioDao --> ConexionBD : usa
     PeliculaDAO --> ConexionBD : usa
     EmocionDAO --> ConexionBD : usa
-    CicloDAO --> ConexionBD : usa
     HistorialDAO --> ConexionBD : usa
 
     UsuarioDao ..> Usuario : devuelve
     PeliculaDAO ..> Pelicula : devuelve
     EmocionDAO ..> Emocion : devuelve
     HistorialDAO ..> HistorialPelicula : devuelve
-    CicloDAO ..> CicloRecomendacion : devuelve
 
     EstrategiaRecomendacion <|-- EstrategiaV1
     EstrategiaRecomendacion <|-- EstrategiaV2

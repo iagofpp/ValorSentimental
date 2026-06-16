@@ -21,8 +21,8 @@ El proyecto combina un backend en Flask, una interfaz en Vue 3 con Vuetify, una 
 - Tres estrategias de recomendacion (`v1`, `v2`, `v3`) implementadas con patron Strategy.
 - Registro, login, logout, cambio de contrasena y eliminacion de cuenta.
 - Historial de peliculas vistas con valoracion de 1 a 5.
-- Seguimiento emocional antes y despues de ver una recomendacion.
 - Onboarding inicial para indicar peliculas ya vistas.
+- Posibilidad de marcar peliculas como vistas en cualquier momento desde el chat para mejorar las recomendaciones.
 - Busqueda de peliculas y listado de populares usando MovieLens.
 - Obtencion opcional de posters mediante OMDb.
 - Persistencia local en SQLite.
@@ -194,7 +194,7 @@ El frontend esta configurado para llamar al backend en `http://localhost:5000`.
 4. El backend analiza el texto y calcula emocion dominante, valencia y arousal.
 5. El recomendador propone peliculas segun el historial y la estrategia seleccionada.
 6. El usuario puede marcar una pelicula como vista y valorarla.
-7. Despues puede indicar como se siente, cerrando un ciclo pre/post recomendacion.
+7. En cualquier momento puede abrir el dialogo "Marcar peliculas vistas" para anadir mas titulos a su historial y afinar el algoritmo.
 
 ## Estrategias de recomendacion
 
@@ -220,7 +220,6 @@ Si el usuario no tiene historial, el sistema recomienda peliculas de calidad glo
 ### Analisis y recomendacion
 
 - `POST /analizar`
-- `POST /recomendacion/seguimiento`
 
 ### Historial
 
@@ -250,7 +249,6 @@ Tablas principales:
 - `Peliculas`
 - `Emociones`
 - `Historial_Peliculas`
-- `Ciclo_Recomendacion`
 
 La arquitectura usa DAOs para separar el acceso a datos de la logica de negocio y un Singleton para centralizar la conexion SQLite.
 

@@ -33,25 +33,12 @@ erDiagram
         TEXT visto_en "NOT NULL"
     }
 
-    Ciclo_Recomendacion {
-        INTEGER id PK
-        TEXT user_id FK
-        INTEGER emocion_pre_id FK "NOT NULL"
-        INTEGER emocion_post_id FK "nullable"
-        TEXT pelicula_id FK "nullable"
-        INTEGER estrategia "NOT NULL"
-        TEXT creado_en "NOT NULL"
-    }
-
     Usuarios ||--o{ Emociones : "registra"
     Usuarios ||--o{ Historial_Peliculas : "visualiza"
-    Usuarios ||--o{ Ciclo_Recomendacion : "inicia"
     
     Peliculas ||--o{ Historial_Peliculas : "aparece en"
-    Peliculas ||--o{ Ciclo_Recomendacion : "recomendada en"
     
     Emociones ||--o{ Historial_Peliculas : "asociada a visionado"
-    Emociones ||--o{ Ciclo_Recomendacion : "estado inicial/final"
 ```
 
 ## Justificación BCNF
@@ -62,7 +49,6 @@ erDiagram
 | **Peliculas** | `id → titulo, anio, genero, poster_url` | ✅ Separada de historial para evitar anomalías de actualización si cambia el título |
 | **Emociones** | `id → user_id, texto_analizado, emocion, valencia, analizado_en` | ✅ Entidad propia; evita repetir `(emocion, valencia)` en otras tablas |
 | **Historial_Peliculas** | `id → user_id, pelicula_id, emocion_id, valoracion, texto_sesion, visto_en` | ✅ Ningún atributo no-clave determina a otro |
-| **Ciclo_Recomendacion** | `id → user_id, emocion_pre_id, estrategia, creado_en, pelicula_id, emocion_post_id` | ✅ FK a Emociones elimina dependencia transitiva de `(emocion, valencia)` |
 
 ## Reglas de integridad referencial
 
@@ -72,7 +58,3 @@ erDiagram
 | `Historial_Peliculas.user_id → Usuarios.id` | CASCADE |
 | `Historial_Peliculas.pelicula_id → Peliculas.id` | RESTRICT |
 | `Historial_Peliculas.emocion_id → Emociones.id` | SET NULL |
-| `Ciclo_Recomendacion.user_id → Usuarios.id` | CASCADE |
-| `Ciclo_Recomendacion.emocion_pre_id → Emociones.id` | RESTRICT |
-| `Ciclo_Recomendacion.emocion_post_id → Emociones.id` | SET NULL |
-| `Ciclo_Recomendacion.pelicula_id → Peliculas.id` | SET NULL |

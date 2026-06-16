@@ -27,10 +27,7 @@ class ResultadoAnalisis:
     estrategia: str
     debug_recomendacion: dict
     historico_arousal_size: int
-    emocion_anterior: str | None
     modo_recomendacion: str
-    ciclo_recomendacion_id: int | None
     chatbot_texto: str
     chatbot_fuente: str
-    pelicula_transicion: dict | None
     recomendaciones: list[dict]

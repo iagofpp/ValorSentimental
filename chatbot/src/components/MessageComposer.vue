@@ -1,6 +1,6 @@
 <template>
-  <v-card class="composer-card mt-3" rounded="xl" elevation="0">
-    <v-card-text class="pa-4">
+  <v-card class="composer-card" rounded="0" elevation="0">
+    <div class="composer-inner">
       <v-textarea
         :model-value="input"
         label="¿Cómo te sientes hoy?"
@@ -42,7 +42,7 @@
           Analizar
         </v-btn>
       </div>
-    </v-card-text>
+    </div>
   </v-card>
 </template>
 
@@ -64,17 +64,23 @@ defineEmits(["update:input", "analyze", "update:estrategia"]);
 
 <style scoped>
 .composer-card {
-  border: 1.5px solid var(--vs-border);
-  background: var(--vs-panel);
-  backdrop-filter: blur(var(--vs-glass-blur)) saturate(120%);
-  -webkit-backdrop-filter: blur(var(--vs-glass-blur)) saturate(120%);
-  box-shadow: var(--vs-card-shadow);
-  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+  flex-shrink: 0;
+  border: none;
+  border-top: 1.5px solid var(--vs-border);
+  background: transparent;
+  box-shadow: none;
+  transition: background 0.25s ease;
 }
 
 .composer-card:focus-within {
-  border-color: rgba(102, 126, 234, 0.45);
-  box-shadow: 0 4px 20px rgba(102, 126, 234, 0.15);
+  background: rgba(102, 126, 234, 0.04);
+}
+
+/* Centered, constrained input like ChatGPT / Claude */
+.composer-inner {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px;
 }
 
 .composer-row {

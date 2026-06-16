@@ -85,19 +85,6 @@
               </div>
             </div>
 
-            <!-- Transition -->
-            <div v-if="msg.previousEmotion" class="info-row transition-row">
-              <v-icon size="13" color="cyan-darken-1" class="mr-1">mdi-transit-connection-horizontal</v-icon>
-              <span>
-                Transición detectada:
-                <strong>{{ msg.previousEmotion }}</strong> →
-                <strong>{{ msg.dominantEmotion }}</strong>
-                <template v-if="msg.transitionMovie?.title">
-                  · asociada a: {{ msg.transitionMovie.title }}
-                </template>
-              </span>
-            </div>
-
             <!-- Recommendations -->
             <div class="reco-section">
               <div class="reco-header">
@@ -155,7 +142,7 @@
                       rounded="lg"
                       class="poster-btn mt-1"
                       block
-                      @click="$emit('mark-viewed', movie, msg.dominantEmotion, msg.text, msg.recommendationCycleId)"
+                      @click="$emit('mark-viewed', movie, msg.dominantEmotion, msg.text)"
                     >
                       <v-icon v-if="viewedMovieIds.has(String(movie.movieId))" size="11" class="mr-1">mdi-check</v-icon>
                       {{ viewedMovieIds.has(String(movie.movieId)) ? 'Vista' : 'Marcar vista' }}
@@ -163,24 +150,6 @@
                   </div>
                 </div>
               </div>
-            </div>
-
-            <!-- Followup -->
-            <div
-              v-if="msg.recommendationCycleId && followupByCycle[String(msg.recommendationCycleId)]"
-              class="info-row followup-row"
-            >
-              <v-icon size="13" color="success" class="mr-1">mdi-check-circle-outline</v-icon>
-              <span>
-                Seguimiento:
-                <strong>{{ followupByCycle[String(msg.recommendationCycleId)].pre_emotion }}</strong>
-                ({{ followupByCycle[String(msg.recommendationCycleId)].pre_valence }})
-                →
-                <strong>{{ followupByCycle[String(msg.recommendationCycleId)].post_emotion }}</strong>
-                ({{ followupByCycle[String(msg.recommendationCycleId)].post_valence }})
-                ·
-                {{ followupByCycle[String(msg.recommendationCycleId)].cambio_emocional ? '✓ cambio emocional' : 'sin cambio' }}
-              </span>
             </div>
           </div>
 
@@ -223,7 +192,6 @@ const props = defineProps({
   input:           { type: String,  default: "" },
   estrategia:      { type: String,  default: "v1" },
   viewedMovieIds:  { type: Object,  required: true },
-  followupByCycle: { type: Object,  required: true },
 });
 
 defineEmits(["mark-viewed", "update:input", "update:estrategia", "analyze", "quick-fill"]);
@@ -322,18 +290,33 @@ watch(() => props.loading, val => { if (val) scrollToBottom(); });
 
 <style scoped>
 /* ── Card ─────────────────────────────────────── */
+.feed-col {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+
 .chat-card {
-  border: 1.5px solid var(--vs-border);
-  background: var(--vs-panel);
-  backdrop-filter: blur(var(--vs-glass-blur)) saturate(120%);
-  -webkit-backdrop-filter: blur(var(--vs-glass-blur)) saturate(120%);
-  box-shadow: var(--vs-card-shadow);
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
 }
 
 .feed-scroll {
-  height: calc(100vh - 360px);
-  min-height: 320px;
+  flex: 1;
+  height: 0;
+  min-height: 0;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   padding: 20px;
   scroll-behavior: smooth;
 }
@@ -514,32 +497,6 @@ watch(() => props.loading, val => { if (val) scrollToBottom(); });
   font-variant-numeric: tabular-nums;
 }
 
-/* ── Info rows (transition / followup) ────────── */
-.info-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 4px;
-  font-size: 0.78rem;
-  color: var(--vs-muted);
-  padding: 7px 10px;
-  border-radius: 8px;
-  margin-bottom: 12px;
-}
-
-.info-row strong { color: var(--vs-text); }
-
-.transition-row {
-  background: var(--vs-transition-bg);
-  border: 1px solid var(--vs-transition-border);
-}
-
-.followup-row {
-  background: var(--vs-followup-bg);
-  border: 1px solid var(--vs-followup-border);
-  margin-bottom: 0;
-  margin-top: 12px;
-}
-
 /* ── Recommendations ─────────────────────────── */
 .reco-section { margin-top: 4px; }
 
@@ -667,30 +624,6 @@ watch(() => props.loading, val => { if (val) scrollToBottom(); });
 }
 
 @media (max-width: 960px) {
-  .feed-col {
-    height: 100%;
-    display: flex !important;
-    flex-direction: column;
-    overflow: hidden;
-    padding: 0 !important;
-  }
-
-  .chat-card {
-    flex: 1;
-    min-height: 0;
-    display: flex !important;
-    flex-direction: column;
-    overflow: hidden;
-  }
-
-  .feed-scroll {
-    flex: 1 !important;
-    height: 0 !important;
-    min-height: 0 !important;
-    overflow-y: auto !important;
-    -webkit-overflow-scrolling: touch;
-  }
-
   .bar-row     { grid-template-columns: 90px 1fr 36px; }
   .poster-grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
 }

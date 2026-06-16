@@ -30,13 +30,3 @@ class HistorialPelicula:
     valoracion: float | None
     texto_sesion: str | None
     visto_en: str
-
-@dataclass
-class CicloRecomendacion:
-    id: int
-    user_id: str
-    emocion_pre_id: int
-    estrategia: int
-    creado_en: str
-    pelicula_id: str | None
-    emocion_post_id: int | None

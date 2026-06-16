@@ -1,0 +1,102 @@
+@startuml Casos de Uso - ValorSentimental
+
+skinparam actorStyle awesome
+skinparam usecase {
+  BackgroundColor #E8F4FD
+  BorderColor #2E86AB
+  FontSize 12
+}
+skinparam packageStyle rectangle
+skinparam ArrowColor #2E86AB
+skinparam actor {
+  BackgroundColor #FDEBD0
+  BorderColor #E67E22
+}
+
+left to right direction
+title Diagrama de Casos de Uso — ValorSentimental
+
+' ===== ACTORES HUMANOS (izquierda) =====
+actor "Usuario\nAnónimo" as UA
+actor "Usuario\nRegistrado" as UR
+actor "Administrador" as ADMIN
+
+UR --|> UA
+
+' ===== ACTORES EXTERNOS / SISTEMA (derecha) =====
+actor "Modelo NLP\n(nlp_orbatio)" as NLP
+actor "OMDB API" as OMDB
+actor "Groq API" as GROQ
+actor "MovieLens" as ML
+
+' ===== SISTEMA =====
+rectangle "ValorSentimental" {
+
+  package "Acceso y Autenticación" {
+    usecase "Visitar Landing Page" as UC_LAND
+    usecase "Registrarse" as UC_REG
+    usecase "Iniciar sesión" as UC_LOGIN
+    usecase "Cerrar sesión" as UC_LOGOUT
+  }
+
+  package "Análisis Emocional" {
+    usecase "Introducir texto\npor teclado" as UC_TEXT
+    usecase "Inferir emoción\n(vector Ekman)" as UC_INFER
+  }
+
+  package "Recomendación de Películas" {
+    usecase "Recibir recomendaciones\nde películas" as UC_REC
+    usecase "Consultar póster e\ninformación de película" as UC_INFO
+  }
+
+  package "Historial" {
+    usecase "Marcar película\ncomo vista" as UC_WATCH
+    usecase "Valorar película" as UC_RATE
+    usecase "Consultar historial\nde visualizaciones" as UC_HIST
+    usecase "Eliminar historial" as UC_DEL
+  }
+
+  package "Chatbot" {
+    usecase "Interactuar con\nchatbot" as UC_CHAT
+    usecase "Generar respuesta\nemocional" as UC_CHATGEN
+  }
+
+  package "Administración" {
+    usecase "Supervisar rendimiento\ny seguridad" as UC_MON
+    usecase "Mantener servicios\nexternos" as UC_MAINT
+  }
+
+}
+
+' ===== RELACIONES USUARIO ANÓNIMO =====
+UA --> UC_LAND
+UA --> UC_REG
+UA --> UC_LOGIN
+
+' ===== RELACIONES USUARIO REGISTRADO =====
+UR --> UC_LOGIN
+UR --> UC_LOGOUT
+UR --> UC_TEXT
+UR --> UC_REC
+UR --> UC_WATCH
+UR --> UC_RATE
+UR --> UC_HIST
+UR --> UC_DEL
+UR --> UC_CHAT
+
+' ===== RELACIONES ADMINISTRADOR =====
+ADMIN --> UC_MON
+ADMIN --> UC_MAINT
+
+' ===== INCLUDES =====
+UC_TEXT ..> UC_INFER : <<include>>
+UC_REC ..> UC_INFO : <<include>>
+UC_CHAT ..> UC_CHATGEN : <<include>>
+
+' ===== ACTORES EXTERNOS =====
+NLP --> UC_INFER
+OMDB --> UC_INFO
+GROQ --> UC_CHATGEN
+ML --> UC_REC
+
+@enduml

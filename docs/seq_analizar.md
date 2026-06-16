@@ -52,11 +52,6 @@ sequenceDiagram
     BD-->>DAO: id
     DAO-->>Pipeline: emocion_actual
 
-    Pipeline->>DAO: ciclo.crear(user_id, emocion_pre_id, estrategia, tiempo)
-    DAO->>BD: INSERT INTO Ciclo_Recomendacion
-    BD-->>DAO: ciclo_id
-    DAO-->>Pipeline: ciclo
-
     Pipeline->>Chatbot: generar_texto_chatbot(emocion, modo, recomendaciones, ...)
     Chatbot->>Groq: POST chat/completions (prompt)
     alt Groq responde OK
@@ -68,12 +63,11 @@ sequenceDiagram
     end
 
     Pipeline-->>Flask: ResultadoAnalisis
-    Flask-->>Cliente: 200 JSON {emocion_dominante, recomendaciones, chatbot_texto, ciclo_id, ...}
+    Flask-->>Cliente: 200 JSON {emocion_dominante, recomendaciones, chatbot_texto, ...}
 ```
 
 ## Puntos clave
 
 - La emoción previa se lee **antes** de persistir la actual, para detectar transiciones emocionales.
-- El ciclo de recomendación queda abierto (`emocion_post_id = NULL`) hasta que el usuario ejecute el seguimiento.
 - El chatbot siempre tiene respuesta: intenta Groq primero y cae en plantilla determinista si falla.
 - `EstrategiaFactory.crear(estrategia)` lanza `ValueError` si el nombre es desconocido; en ese caso `recomendar_peliculas` aplica selección aleatoria por calidad bayesiana.

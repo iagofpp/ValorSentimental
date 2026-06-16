@@ -6,7 +6,6 @@ classDiagram
         +usuario UsuarioDao
         +pelicula PeliculaDAO
         +emocion EmocionDAO
-        +ciclo CicloDAO
         +historial HistorialDAO
         +__new__(cls) FachadaDAO
         +obtener_instancia() FachadaDAO
@@ -35,14 +34,6 @@ classDiagram
         +borrar_por_usuario(user_id) int
     }
 
-    class CicloDAO {
-        -bd ConexionBD
-        +crear(user_id, emocion_pre_id, estrategia, tiempo_pre) CicloRecomendacion
-        +obtener_por_id(id, user_id) CicloRecomendacion
-        +cerrar_ciclo(ciclo_id, user_id, pelicula_id, emocion_post_id)
-        +borrar_por_usuario(user_id) int
-    }
-
     class HistorialDAO {
         -bd ConexionBD
         +añadir_pelicula(user_id, pelicula_id, emocion_id, valoracion, texto, tiempo) HistorialPelicula
@@ -55,7 +46,6 @@ classDiagram
     FachadaDAO --> UsuarioDao : expone como .usuario
     FachadaDAO --> PeliculaDAO : expone como .pelicula
     FachadaDAO --> EmocionDAO : expone como .emocion
-    FachadaDAO --> CicloDAO : expone como .ciclo
     FachadaDAO --> HistorialDAO : expone como .historial
 ```
 
@@ -71,5 +61,4 @@ classDiagram
 ```python
 dao = FachadaDAO.obtener_instancia()
 emocion = dao.emocion.añadir(user_id=uid, texto=t, emocion="alegria", valencia="positivo", tiempo=ts)
-ciclo   = dao.ciclo.crear(user_id=uid, emocion_pre_id=emocion.id, estrategia="v3", tiempo_pre=ts)
 ```

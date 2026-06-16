@@ -1,3 +1,4 @@
+import math
 import random
 from collections import Counter
 
@@ -7,6 +8,32 @@ from modelos_servicios import PerfilUsuario
 
 def obtener_generos_pelicula(row: dict) -> set[str]:
     return {g.strip() for g in row.get("genres", "").split("|") if g.strip()}
+
+
+def calcular_idf_generos(movies_df: list[dict]) -> dict[str, float]:
+    """
+    Calcula o peso IDF (Frecuencia Inversa do Documento) de cada xenero no dataset
+    (formula 3.4):  idf(g) = log( N_total / |{p : g in G_p}| )
+
+    onde N_total e o numero total de peliculas e |{p : g in G_p}| e o numero de
+    peliculas que conteñen o xenero g. Asi, xeneros omnipresentes como Drama ou
+    Comedia reciben un peso baixo, mentres que xeneros pouco frecuentes como
+    Film-Noir ou Western reciben un peso alto, maximizando a especificidade da
+    zona de confort.
+    """
+    n_total = len(movies_df)
+    if n_total == 0:
+        return {}
+
+    frecuencia_documental: Counter = Counter()
+    for movie in movies_df:
+        frecuencia_documental.update(obtener_generos_pelicula(movie))
+
+    return {
+        g: math.log(n_total / df)
+        for g, df in frecuencia_documental.items()
+        if df > 0
+    }
 
 
 def construir_perfil_usuario(movies_df: list[dict], history_rows: list[dict]) -> PerfilUsuario:
@@ -44,6 +71,8 @@ def construir_perfil_usuario(movies_df: list[dict], history_rows: list[dict]) ->
         except (TypeError, ValueError):
             continue
 
+    idf_generos = calcular_idf_generos(movies_df)
+
     contador_generos_vistos: Counter = Counter()
     contador_generos_gustados: Counter = Counter()
     sumas_ratings: dict[str, float] = {}
@@ -54,7 +83,10 @@ def construir_perfil_usuario(movies_df: list[dict], history_rows: list[dict]) ->
         if movie_id not in peliculas_vistas:
             continue
         genres = obtener_generos_pelicula(movie)
-        contador_generos_vistos.update(genres)
+        # En lugar de incrementar cada xenero nunha unidade, increméntase polo
+        # seu peso IDF (formula 3.5):  contador[g] += idf(g)
+        for g in genres:
+            contador_generos_vistos[g] += idf_generos.get(g, 0.0)
         if movie_id in peliculas_gustadas:
             contador_generos_gustados.update(genres)
         if movie_id in history_rating_by_movie:

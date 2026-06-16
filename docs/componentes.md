@@ -20,7 +20,6 @@ graph TB
         subgraph Rutas["Capa de Rutas (aplicacion.py)"]
             R1["/auth/*"]
             R2["/analizar"]
-            R3["/recomendacion/seguimiento"]
             R4["/historial/*"]
             R5["/peliculas/*"]
         end
@@ -42,7 +41,6 @@ graph TB
             D1["UsuarioDao"]
             D2["PeliculaDAO"]
             D3["EmocionDAO"]
-            D4["CicloDAO"]
             D5["HistorialDAO"]
         end
         CBD["ConexionBD<br/>(Singleton)"]
@@ -79,12 +77,10 @@ graph TB
     FDAO --> D1
     FDAO --> D2
     FDAO --> D3
-    FDAO --> D4
     FDAO --> D5
     D1 --> CBD
     D2 --> CBD
     D3 --> CBD
-    D4 --> CBD
     D5 --> CBD
     CBD --> DB
 

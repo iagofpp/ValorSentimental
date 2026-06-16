@@ -12,7 +12,7 @@ from dao.fachada_dao import FachadaDAO
 from base_datos import iniciar_historial_usuario
 from vo import PeliculaVistaVO
 from services.pipeline import AnalysisService
-from services.analisis_sentimientos import analizar_texto, crear_clasificador_emociones
+from services.analisis_sentimientos import crear_clasificador_emociones
 from services.movielens_service import cargar_dataset_movies
 
 
@@ -122,7 +122,6 @@ def delete_account():
         return jsonify({"error": "Token inválido o cuenta no encontrada"}), 401
     _dao.historial.borrar_por_usuario(usuario.id)
     _dao.emocion.borrar_por_usuario(usuario.id)
-    _dao.ciclo.borrar_por_usuario(usuario.id)
     _dao.usuario.eliminar(usuario.id)
     return jsonify({"ok": True, "deleted_user": usuario.username})
 
@@ -139,70 +138,6 @@ def analizar():
     estrategia = str(payload.get("estrategia") or "v1").strip().lower()
     resultado = _analysis_service.analizar(texto, user_id, estrategia)
     return jsonify(dataclasses.asdict(resultado))
-
-
-# ------------------------------------------------------------------
-# Seguimiento de recomendación
-# ------------------------------------------------------------------
-
-@app.route("/recomendacion/seguimiento", methods=["POST"])
-def seguimiento_recomendacion():
-    payload = request.json or {}
-    user_id = str(payload.get("user_id", "")).strip()
-    texto_posterior = str(payload.get("texto_post", "")).strip()
-    id_pelicula = str(payload.get("id_pelicula") or payload.get("movie_id") or "").strip()
-    titulo_pelicula = str(payload.get("title", "")).strip()
-
-    try:
-        cycle_id = int(payload.get("ciclo_recomendacion_id", 0))
-    except (TypeError, ValueError):
-        cycle_id = 0
-
-    if not user_id or not cycle_id or not texto_posterior:
-        return jsonify({"error": "user_id, ciclo_recomendacion_id y texto_post son obligatorios"}), 400
-
-    ciclo = _dao.ciclo.obtener_por_id(cycle_id, user_id)
-    if not ciclo:
-        return jsonify({"error": "ciclo de recomendacion no encontrado"}), 404
-
-    emocion_pre = _dao.emocion.obtener_por_id(ciclo.emocion_pre_id)
-
-    momento_analisis = datetime.now(timezone.utc).isoformat()
-    result_post, emocion_posterior, valencia_posterior = analizar_texto(_modelo, texto_posterior)
-
-    emocion_post_obj = _dao.emocion.añadir(
-        user_id=user_id,
-        texto=texto_posterior,
-        emocion=emocion_posterior,
-        valencia=valencia_posterior,
-        tiempo=momento_analisis,
-    )
-
-    if id_pelicula:
-        _dao.pelicula.guardar_si_no_existe(id_pelicula, titulo_pelicula, genero=_genero_pelicula(id_pelicula))
-    if emocion_post_obj:
-        _dao.ciclo.cerrar_ciclo(
-            ciclo_id=cycle_id,
-            user_id=user_id,
-            pelicula_id=id_pelicula,
-            emocion_post_id=emocion_post_obj.id,
-        )
-
-    pre_emotion = emocion_pre.emocion if emocion_pre else None
-    pre_valence = emocion_pre.valencia if emocion_pre else None
-
-    return jsonify({
-        "ciclo_recomendacion_id": cycle_id,
-        "id_pelicula": id_pelicula,
-        "title": titulo_pelicula,
-        "pre_emotion": pre_emotion,
-        "pre_valence": pre_valence,
-        "post_emotion": emocion_posterior,
-        "post_valence": valencia_posterior,
-        "cambio_emocional": pre_emotion != emocion_posterior,
-        "cambio_valencia": pre_valence != valencia_posterior,
-        "emociones_post": result_post,
-    })
 
 
 # ------------------------------------------------------------------
@@ -290,58 +225,6 @@ def obtener_historial():
 
     vistas = _dao.historial.obtener_vistas_por_usuario(user_id=user_id, limit=limit)
     return jsonify({"items": [dataclasses.asdict(vo) for vo in vistas], "count": len(vistas)})
-
-
-# ------------------------------------------------------------------
-# Transiciones emocionales
-# ------------------------------------------------------------------
-
-@app.route("/historial/transiciones", methods=["GET"])
-def obtener_transiciones():
-    user_id = str(request.args.get("user_id", "")).strip()
-    if not user_id:
-        return jsonify({"error": "user_id es obligatorio"}), 400
-
-    try:
-        limit = int(request.args.get("limit", 20))
-    except ValueError:
-        limit = 20
-    limit = max(1, min(limit, 100))
-
-    emociones = _dao.emocion.obtener_por_usuario(user_id, limit=500)
-    entradas_h = _dao.historial.obtener_por_usuario(user_id, limit=1000)
-
-    peliculas_map: dict[str, str] = {}
-    for h in entradas_h:
-        if h.pelicula_id not in peliculas_map:
-            peli = _dao.pelicula.obtener_por_id(h.pelicula_id)
-            peliculas_map[h.pelicula_id] = peli.titulo if peli else ""
-
-    emociones_asc = sorted(emociones, key=lambda e: e.analizado_en)
-    historial_asc = sorted(entradas_h, key=lambda h: h.visto_en)
-
-    transition_counter: dict[tuple[str, str, str, str], int] = {}
-    for idx in range(1, len(emociones_asc)):
-        prev = emociones_asc[idx - 1]
-        curr = emociones_asc[idx]
-        if prev.emocion == curr.emocion:
-            continue
-        matched = None
-        for h in reversed(historial_asc):
-            if prev.analizado_en < h.visto_en <= curr.analizado_en:
-                matched = h
-                break
-        if not matched:
-            continue
-        key = (matched.pelicula_id, peliculas_map.get(matched.pelicula_id, ""), prev.emocion, curr.emocion)
-        transition_counter[key] = transition_counter.get(key, 0) + 1
-
-    items = [
-        {"movie_id": mid, "title": title, "from_emotion": fe, "to_emotion": te, "count": cnt}
-        for (mid, title, fe, te), cnt in transition_counter.items()
-    ]
-    items.sort(key=lambda x: x["count"], reverse=True)
-    return jsonify({"items": items[:limit], "count": len(items[:limit])})
 
 
 # ------------------------------------------------------------------

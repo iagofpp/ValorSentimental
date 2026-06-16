@@ -9,22 +9,18 @@ import requests as http_requests
 from config import GROQ_TOKEN, GROQ_TEXT_MODEL, GROQ_CHAT_URL
 
 def construir_respuesta_manual(
-    emocion_dominante: str, 
-    modo_recomendacion: str, 
+    emocion_dominante: str,
+    modo_recomendacion: str,
     recomendaciones: list[dict],
-    emocion_previa: dict | None, 
-    pelicula_transicion: dict | None, 
 ) -> str:
-    
+
     """
     Construye la respuesta que el chatbot da en base al estado emocional del usuario
 
     Args:
         - emocion_dominante:  El estado emocional actual del usuario (e.g. "alegria", "tristeza").
-        - modo_recomendacion: El modo de recomendacion basado en la emocion 
+        - modo_recomendacion: El modo de recomendacion basado en la emocion
         - recomendaciones: Lista de peliculas recomendadas para el usuario.
-        - emocion_previa: El estado emocional anterior del usuario, si existe.
-        - pelicula_transicion: La pelicula vista entre el estado emocional anterior y el actual
     Returns:
         - Un texto que el chatbot puede mostrar al usuario explicando su estado emocional, el modo de recomendacion, y mencionando alguna pelicula recomendada.
     """
@@ -42,35 +38,17 @@ def construir_respuesta_manual(
     else:
         reco_text = "No encontre recomendaciones para ese estado emocional en este momento."
 
-    # Se construye la parte de transicion de una emocion a otra
-    if not emocion_previa:
-        transition_text = "Este es tu primer punto de referencia emocional para analizar transiciones futuras."
-    else:
-        prev_emotion = emocion_previa.get("emotion", "neutral") # Si no se encuentra la emocion previa, se asume neutral para la explicacion.
-        if prev_emotion == emocion_dominante:
-            transition_text = f"Tu estado se mantiene en {emocion_dominante}." # Si la emocion previa es igual a la actual, se explica que no hay transicion.
-        else:
-            transition_text = f"Detecto una transicion de {prev_emotion} a {emocion_dominante}." # Si hay una emocion previa diferente a la actual, se explica la transicion.
-
-        if pelicula_transicion:
-            movie_title = pelicula_transicion.get("title") or pelicula_transicion.get("movie_id", "pelicula marcada")
-            transition_text += f" Ultima pelicula vista entre ambos estados: {movie_title}."
-
-    return f"Estado actual: {emocion_dominante}. {mode_text} {reco_text} {transition_text}"
+    return f"Estado actual: {emocion_dominante}. {mode_text} {reco_text}"
 
 
 def _construir_prompt(
     emocion_dominante: str,
     modo_recomendacion: str,
     recomendaciones: list[dict],
-    pelicula_transicion: dict | None,
     generos_historial: list[str],
 ) -> str:
     titulos_peliculas_top = [str(row.get("title", "")).strip() for row in recomendaciones[:3] if row.get("title")]
     titulos_peliculas_top_text = ", ".join(titulos_peliculas_top) if titulos_peliculas_top else "sin recomendaciones"
-    titulo_pelicula_transicion = ""
-    if pelicula_transicion:
-        titulo_pelicula_transicion = str(pelicula_transicion.get("title") or pelicula_transicion.get("movie_id") or "").strip()
     generos_text = ", ".join(generos_historial) if generos_historial else "sin historial"
 
     return (
@@ -82,7 +60,6 @@ def _construir_prompt(
         f"Modo: {modo_recomendacion}. "
         f"Generos mas vistos por el usuario: {generos_text}. "
         f"Peliculas sugeridas: {titulos_peliculas_top_text}. "
-        f"Pelicula asociada a transicion: {titulo_pelicula_transicion or 'ninguna'}."
     )
 
 
@@ -90,8 +67,6 @@ def generar_texto_chatbot(
     emocion_dominante: str,
     modo_recomendacion: str,
     recomendaciones: list[dict],
-    emocion_previa: dict | None,
-    pelicula_transicion: dict | None,
     generos_historial: list[str] | None = None,
 ) -> tuple[str, str]:
     """
@@ -102,8 +77,6 @@ def generar_texto_chatbot(
         - emocion_dominante: El estado emocional actual del usuario.
         - modo_recomendacion: El modo de recomendacion basado en la emocion.
         - recomendaciones: Lista de peliculas recomendadas para el usuario.
-        - emocion_previa: El estado emocional anterior del usuario, si existe.      
-        - pelicula_transicion: La pelicula vista entre el estado emocional anterior y el actual.        
     Returns:
         - Un tuple con el texto generado y la fuente del texto ("ollama" o "template-fallback").
     """
@@ -112,8 +85,6 @@ def generar_texto_chatbot(
         emocion_dominante=emocion_dominante,
         modo_recomendacion=modo_recomendacion,
         recomendaciones=recomendaciones,
-        emocion_previa=emocion_previa,
-        pelicula_transicion=pelicula_transicion,
     )
 
     try:
@@ -121,7 +92,6 @@ def generar_texto_chatbot(
             emocion_dominante=emocion_dominante,
             modo_recomendacion=modo_recomendacion,
             recomendaciones=recomendaciones,
-            pelicula_transicion=pelicula_transicion,
             generos_historial=generos_historial or [],
         )
 

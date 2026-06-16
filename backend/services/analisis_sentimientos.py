@@ -6,35 +6,41 @@ Intenta usar la Inference API de HuggingFace; si falla, carga el modelo localmen
 from config import EMOTION_MAP, NEGATIVE_EMOTIONS, POSITIVE_EMOTIONS, HF_EMOTION_MODEL
 
 
-AROUSAL_BY_MODEL_LABEL = {
-    "surprise": 0.9,
-    "anger": 0.85,
-    "joy": 0.8,
-    "fear": 0.8,
-    "disgust": 0.7,
-    "others": 0.4,
-    "sadness": 0.3,
+# ---------------------------------------------------------------------------
+# Coordenadas fixas das emocions de Ekman no modelo circunflexo de Russell.
+# Unica fonte de verdade (Cadro 3.1 da memoria): valencia e arousal en [-1, 1].
+# A proyeccion lineal sobre estas coordenadas (formula 3.1) e a posterior
+# renormalizacion a [0, 1] danos a valencia e o arousal continuos do usuario.
+# ---------------------------------------------------------------------------
+RUSSELL_COORDS: dict[str, tuple[float, float]] = {
+    # label do modelo: (valencia, arousal) en [-1, 1]
+    "joy":      (0.8, 0.5),
+    "sadness":  (-0.6, -0.5),
+    "fear":     (-0.6, 0.8),
+    "anger":    (-0.7, 0.7),
+    "surprise": (0.0, 0.6),
+    "disgust":  (-0.5, 0.1),
+    "others":   (0.0, 0.0),
 }
 
-AROUSAL_BY_EMOTION_ES = {
-    "sorpresa": 0.9,
-    "ira": 0.85,
-    "alegria": 0.8,
-    "miedo": 0.8,
-    "asco": 0.7,
-    "neutral": 0.4,
-    "tristeza": 0.3,
+# Coordenada por defecto (neutra) cando a etiqueta non se reconece.
+_COORD_NEUTRA: tuple[float, float] = (0.0, 0.0)
+
+# Mapa auxiliar emocion_es -> coordenadas, derivado de EMOTION_MAP.
+_COORDS_POR_EMOCION_ES: dict[str, tuple[float, float]] = {
+    es: RUSSELL_COORDS[label]
+    for label, es in EMOTION_MAP.items()
+    if label in RUSSELL_COORDS
 }
 
-VALENCE_BY_MODEL_LABEL = {
-    "joy": 1.0,
-    "surprise": 1.0,
-    "others": 0.5,
-    "sadness": 0.0,
-    "anger": 0.0,
-    "fear": 0.0,
-    "disgust": 0.0,
-}
+
+def _normalizar_a_unidade(valor: float) -> float:
+    """Pasa un valor do intervalo [-1, 1] ao intervalo [0, 1]."""
+    return max(0.0, min(1.0, (valor + 1.0) / 2.0))
+
+
+def _coords_por_label(label: str) -> tuple[float, float]:
+    return RUSSELL_COORDS.get(str(label or "").strip().lower(), _COORD_NEUTRA)
 
 def mapeo_emocion_valencia(emocion: str) -> str:
     """
@@ -105,26 +111,29 @@ def analizar_texto(modelo, texto: str) -> tuple[list[dict], str, str]:
 
 def estimar_arousal_emocion_es(emocion_es: str) -> float:
     """
-    Estima arousal para una emocion puntual en espanol.
+    Estima o arousal en [0, 1] dunha emocion puntual en espanol, proxectando a
+    sua coordenada de Russell (Cadro 3.1) e renormalizando a [0, 1].
     """
     key = str(emocion_es or "").strip().lower()
-    return float(AROUSAL_BY_EMOTION_ES.get(key, AROUSAL_BY_MODEL_LABEL["others"]))
+    _, arousal = _COORDS_POR_EMOCION_ES.get(key, _COORD_NEUTRA)
+    return _normalizar_a_unidade(arousal)
 
 
 def calculo_arousal(resultado: list[dict], historical_data: list | None = None) -> float:
     """
-    Calcula el nivel de arousal (activación) basado en las etiquetas de emoción
-    y sus scores, normalizando el resultado en un rango de 0 a 1.
+    Proxecta a distribucion de emocions detectada sobre o eixo de arousal do
+    modelo de Russell (formula 3.1) e renormaliza o resultado a [0, 1].
 
-    Args: 
-        - resultado: Lista de diccionarios con las emociones detectadas y sus scores, ordenada de mayor a menor score. 
-        - historical_data: Lista de diccionarios con el historial de emociones del usuario
+    Args:
+        - resultado: Lista de {"label": ..., "score": ...} ordenada de maior a menor.
+        - historical_data: parametro mantido por compatibilidade (non se usa aqui).
     Returns:
-        - arousal_final: Un valor entre 0 y 1 que representa el nivel de arousal del texto analizado
+        - Un valor en [0, 1] que representa o nivel de arousal do texto analizado;
+          0.5 corresponde a un estado neutro.
     """
 
     if not resultado:
-        return 0.0
+        return 0.5
 
     arousal_total = 0.0
     suma_scores = 0.0
@@ -133,26 +142,24 @@ def calculo_arousal(resultado: list[dict], historical_data: list | None = None) 
         label = str(item.get("label", "others") or "others").strip().lower()
         score = float(item.get("score", 0.0) or 0.0)
 
-        peso = AROUSAL_BY_MODEL_LABEL.get(label, AROUSAL_BY_MODEL_LABEL["others"])
+        _, arousal = _coords_por_label(label)
 
-        arousal_total += score * peso
+        arousal_total += score * arousal
         suma_scores += score
 
-    # Evitar división por cero si todos los scores son 0
+    # Evitar division por cero se todos os scores son 0.
     if suma_scores <= 0:
-        return 0.0
+        return 0.5
 
-    # Normalización: 
-    # Dado que los pesos máximos están en 0.9, el resultado ya vive 
-    # naturalmente en el rango [0, 1]. 
-    # Dividimos por la suma de scores para obtener el promedio ponderado.
-    arousal_final = arousal_total / suma_scores
-    return round(max(0.0, min(1.0, arousal_final)), 4)
+    # Media ponderada das coordenadas (en [-1, 1]) e renormalizacion a [0, 1].
+    arousal_proxectado = arousal_total / suma_scores
+    return round(_normalizar_a_unidade(arousal_proxectado), 4)
 
 
 def calcular_valencia_continua(resultado: list[dict]) -> float:
     """
-    Calcula valencia continua en [0,1] usando toda la distribucion de emociones.
+    Proxecta a distribucion de emocions sobre o eixo de valencia de Russell
+    (formula 3.1) e renormaliza a [0, 1].
     0: totalmente negativa, 0.5: neutra, 1: totalmente positiva.
     """
     if not resultado:
@@ -163,14 +170,14 @@ def calcular_valencia_continua(resultado: list[dict]) -> float:
     for item in resultado:
         label = str(item.get("label", "others") or "others").strip().lower()
         score = float(item.get("score", 0.0) or 0.0)
-        peso_valencia = VALENCE_BY_MODEL_LABEL.get(label, 0.5)
-        suma_ponderada += score * peso_valencia
+        valencia, _ = _coords_por_label(label)
+        suma_ponderada += score * valencia
         suma_scores += score
 
     if suma_scores <= 0:
         return 0.5
 
-    valencia = suma_ponderada / suma_scores
-    return round(max(0.0, min(1.0, valencia)), 4)
+    valencia_proxectada = suma_ponderada / suma_scores
+    return round(_normalizar_a_unidade(valencia_proxectada), 4)
 
 

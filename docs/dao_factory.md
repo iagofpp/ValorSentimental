@@ -5,12 +5,10 @@ classDiagram
         -pelicula_dao PeliculaDao
         -emocion_dao EmocionDao
         -historial_dao HistorialDao
-        -ciclo_dao CicloDao
         +obtener_usuario_dao() UsuarioDao
         +obtener_pelicula_dao() PeliculaDao
         +obtener_emocion_dao() EmocionDao
         +obtener_historial_dao() HistorialDao
-        +obtener_ciclo_dao() CicloDao
     }
 
     class UsuarioDao {
@@ -33,16 +31,10 @@ classDiagram
         +obtener_conexion() Connection
     }
 
-    class CicloDao {
-        -bd ConexionBD
-        +obtener_conexion() Connection
-    }
-
     DaoFactory --> UsuarioDao : crea/devuelve
     DaoFactory --> PeliculaDao : crea/devuelve
     DaoFactory --> EmocionDao : crea/devuelve
     DaoFactory --> HistorialDao : crea/devuelve
-    DaoFactory --> CicloDao : crea/devuelve
 ```
 
 ### Implementar DaoFactory

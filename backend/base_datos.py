@@ -69,28 +69,4 @@ def iniciar_historial_usuario() -> None:
             """
         )
 
-        conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS Ciclo_Recomendacion (
-                id              INTEGER PRIMARY KEY AUTOINCREMENT,
-                user_id         TEXT NOT NULL,
-                emocion_pre_id  INTEGER NOT NULL,
-                estrategia      INTEGER NOT NULL,
-                creado_en       TEXT NOT NULL,
-                pelicula_id     TEXT,
-                emocion_post_id INTEGER,
-                FOREIGN KEY (user_id)         REFERENCES Usuarios(id)   ON DELETE CASCADE,
-                FOREIGN KEY (emocion_pre_id)  REFERENCES Emociones(id)  ON DELETE RESTRICT,
-                FOREIGN KEY (emocion_post_id) REFERENCES Emociones(id)  ON DELETE SET NULL,
-                FOREIGN KEY (pelicula_id)     REFERENCES Peliculas(id)  ON DELETE SET NULL
-            )
-            """
-        )
-        conn.execute(
-            """
-            CREATE INDEX IF NOT EXISTS idx_ciclo_user_tiempo
-            ON Ciclo_Recomendacion (user_id, creado_en DESC)
-            """
-        )
-
         conn.commit()
