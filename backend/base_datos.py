@@ -11,10 +11,17 @@ def iniciar_historial_usuario() -> None:
                 username      TEXT UNIQUE NOT NULL,
                 password_hash TEXT NOT NULL,
                 session_token TEXT,
+                avatar        TEXT,
                 created_at    TEXT NOT NULL
             )
             """
         )
+
+        # Migración: añade la columna avatar a bases de datos creadas antes de
+        # esta funcionalidad (ALTER TABLE no soporta IF NOT EXISTS en SQLite).
+        columnas_usuarios = {row["name"] for row in conn.execute("PRAGMA table_info(Usuarios)")}
+        if "avatar" not in columnas_usuarios:
+            conn.execute("ALTER TABLE Usuarios ADD COLUMN avatar TEXT")
 
         conn.execute(
             """

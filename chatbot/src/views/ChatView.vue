@@ -4,6 +4,7 @@
       <div class="chat-shell">
         <AppHero
           :username="username"
+          :avatar="avatar"
           :history-count="history.length"
           @show-history="fullHistoryDialog = true"
           @add-viewed="openAddViewedDialog"
@@ -200,6 +201,7 @@ const input       = ref("");
 const loading     = ref(false);
 const userId      = ref("");
 const username    = ref("");
+const avatar      = ref(localStorage.getItem("vs_avatar") || "");
 const history     = ref([]);
 const estrategia  = ref(localStorage.getItem("vs_estrategia") || "v1");
 const clearHistoryLoading = ref(false);
@@ -258,15 +260,23 @@ onMounted(async () => {
       if (res.ok) {
         userId.value = storedUserId;
         username.value = storedUsername;
+        try {
+          const data = await res.json();
+          avatar.value = data.avatar || "";
+          if (data.avatar) localStorage.setItem("vs_avatar", data.avatar);
+          else localStorage.removeItem("vs_avatar");
+        } catch { /* mantenemos el avatar cacheado */ }
       } else {
         localStorage.removeItem("vs_user_id");
         localStorage.removeItem("vs_username");
         localStorage.removeItem("vs_token");
+        localStorage.removeItem("vs_avatar");
       }
     } catch {
       localStorage.removeItem("vs_user_id");
       localStorage.removeItem("vs_username");
       localStorage.removeItem("vs_token");
+      localStorage.removeItem("vs_avatar");
     }
   }
 });
@@ -450,10 +460,10 @@ async function confirmClearHistory() {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  background: var(--vs-panel);
+  /* Misma tonalidad base que la LandingPage: el fondo neutro del tema,
+     dejando que el hero y el composer aporten el matiz con --vs-panel. */
+  background: var(--vs-bg-gradient);
   overflow: hidden;
-  backdrop-filter: blur(var(--vs-glass-blur)) saturate(120%);
-  -webkit-backdrop-filter: blur(var(--vs-glass-blur)) saturate(120%);
 }
 
 

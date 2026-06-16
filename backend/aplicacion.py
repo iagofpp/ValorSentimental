@@ -76,7 +76,12 @@ def login():
     usuario = _dao.usuario.login(username, password)
     if not usuario:
         return jsonify({"error": "Credenciales incorrectas"}), 401
-    return jsonify({"user_id": usuario.id, "username": usuario.username, "token": usuario.token})
+    return jsonify({
+        "user_id": usuario.id,
+        "username": usuario.username,
+        "token": usuario.token,
+        "avatar": usuario.avatar,
+    })
 
 @app.route("/auth/logout", methods=["POST"])
 def logout():
@@ -109,7 +114,40 @@ def verify_token():
     usuario = _dao.usuario.obtener_por_token(token)
     if not usuario:
         return jsonify({"valid": False}), 401
-    return jsonify({"valid": True, "user_id": usuario.id, "username": usuario.username})
+    return jsonify({
+        "valid": True,
+        "user_id": usuario.id,
+        "username": usuario.username,
+        "avatar": usuario.avatar,
+    })
+
+
+@app.route("/auth/avatar", methods=["POST"])
+def update_avatar():
+    payload = request.json or {}
+    token = str(payload.get("token", "")).strip()
+    avatar = payload.get("avatar")
+    if not token:
+        return jsonify({"error": "token es obligatorio"}), 400
+
+    usuario = _dao.usuario.obtener_por_token(token)
+    if not usuario:
+        return jsonify({"error": "Sesión inválida"}), 401
+
+    # avatar vacío/None => eliminar la foto de perfil
+    if avatar is None or str(avatar).strip() == "":
+        avatar_valor: str | None = None
+    else:
+        avatar_valor = str(avatar).strip()
+        if not avatar_valor.startswith("data:image/"):
+            return jsonify({"error": "La imagen debe ser un data URL válido"}), 400
+        # ~2 MB de margen para el data URL en base64.
+        if len(avatar_valor) > 2_000_000:
+            return jsonify({"error": "La imagen es demasiado grande"}), 413
+
+    if not _dao.usuario.actualizar_avatar(usuario.id, avatar_valor):
+        return jsonify({"error": "No se pudo guardar la imagen"}), 500
+    return jsonify({"ok": True, "avatar": avatar_valor})
 
 @app.route("/auth/account", methods=["DELETE"])
 def delete_account():

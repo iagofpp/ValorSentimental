@@ -195,6 +195,8 @@ async function submitLogin() {
     localStorage.setItem("vs_token", data.token);
     localStorage.setItem("vs_user_id", data.user_id);
     localStorage.setItem("vs_username", data.username);
+    if (data.avatar) localStorage.setItem("vs_avatar", data.avatar);
+    else localStorage.removeItem("vs_avatar");
     router.push("/chat");
   } catch {
     loginError.value = "Error de conexión con el servidor.";
@@ -230,6 +232,7 @@ async function submitRegister() {
     localStorage.setItem("vs_token", data.token);
     localStorage.setItem("vs_user_id", data.user_id);
     localStorage.setItem("vs_username", data.username);
+    localStorage.removeItem("vs_avatar");
     _pendingUserId = data.user_id;
     _pendingToken = data.token;
     step.value = 2;

@@ -371,13 +371,19 @@ watch(() => props.loading, val => { if (val) scrollToBottom(); });
 
 .example-chips {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: center;
   gap: 8px;
-  justify-content: center;
   margin-top: 4px;
 }
 
-.example-chip { cursor: pointer; font-size: 0.78rem !important; }
+.example-chip {
+  cursor: pointer;
+  font-size: 0.78rem !important;
+  max-width: 100%;
+  height: auto !important;
+  white-space: normal;
+}
 
 /* ── User bubble ─────────────────────────────── */
 .user-row   { display: flex; justify-content: flex-end; margin-bottom: 12px; }

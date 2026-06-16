@@ -32,7 +32,7 @@ class UsuarioDao:
     def login(self, nombre: str, contraseña: str) -> Usuario | None:
         with self.obtener_conexion() as con:
             row = con.execute(
-                "SELECT id, username, password_hash FROM Usuarios WHERE username = ?",
+                "SELECT id, username, password_hash, avatar FROM Usuarios WHERE username = ?",
                 (nombre,),
             ).fetchone()
         if not row or not check_password_hash(row["password_hash"], contraseña):
@@ -44,37 +44,37 @@ class UsuarioDao:
                 (token, row["id"]),
             )
             con.commit()
-        return Usuario(id=row["id"], username=row["username"], token=token)
+        return Usuario(id=row["id"], username=row["username"], token=token, avatar=row["avatar"])
 
     def obtener_por_id(self, user_id: str) -> Usuario | None:
         with self.obtener_conexion() as con:
             row = con.execute(
-                "SELECT id, username, session_token FROM Usuarios WHERE id = ?",
+                "SELECT id, username, session_token, avatar FROM Usuarios WHERE id = ?",
                 (user_id,),
             ).fetchone()
         if not row:
             return None
-        return Usuario(id=row["id"], username=row["username"], token=row["session_token"] or "")
+        return Usuario(id=row["id"], username=row["username"], token=row["session_token"] or "", avatar=row["avatar"])
 
     def obtener_por_nombre(self, nombre: str) -> Usuario | None:
         with self.obtener_conexion() as con:
             row = con.execute(
-                "SELECT id, username, session_token FROM Usuarios WHERE username = ?",
+                "SELECT id, username, session_token, avatar FROM Usuarios WHERE username = ?",
                 (nombre,),
             ).fetchone()
         if not row:
             return None
-        return Usuario(id=row["id"], username=row["username"], token=row["session_token"] or "")
+        return Usuario(id=row["id"], username=row["username"], token=row["session_token"] or "", avatar=row["avatar"])
 
     def obtener_por_token(self, token: str) -> Usuario | None:
         with self.obtener_conexion() as con:
             row = con.execute(
-                "SELECT id, username, session_token FROM Usuarios WHERE session_token = ?",
+                "SELECT id, username, session_token, avatar FROM Usuarios WHERE session_token = ?",
                 (token,),
             ).fetchone()
         if not row:
             return None
-        return Usuario(id=row["id"], username=row["username"], token=row["session_token"])
+        return Usuario(id=row["id"], username=row["username"], token=row["session_token"], avatar=row["avatar"])
 
     def actualizar_token(self, user_id: str, token: str) -> bool:
         try:
@@ -100,6 +100,18 @@ class UsuarioDao:
                 con.execute(
                     "UPDATE Usuarios SET password_hash = ? WHERE id = ?",
                     (generate_password_hash(contraseña_nueva), user_id),
+                )
+                con.commit()
+            return True
+        except Exception:
+            return False
+
+    def actualizar_avatar(self, user_id: str, avatar: str | None) -> bool:
+        try:
+            with self.obtener_conexion() as con:
+                con.execute(
+                    "UPDATE Usuarios SET avatar = ? WHERE id = ?",
+                    (avatar, user_id),
                 )
                 con.commit()
             return True

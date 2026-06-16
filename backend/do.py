@@ -5,6 +5,7 @@ class Usuario:
     id: str
     username: str
     token: str
+    avatar: str | None = None
 
 @dataclass
 class Pelicula:
