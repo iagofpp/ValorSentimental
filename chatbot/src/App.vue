@@ -7,7 +7,7 @@
 <style>
 @import url("https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Space+Grotesk:wght@300;400;500;700&display=swap");
 
-/* ─── Reset ─────────────────────────────────────── */
+/* Reset */
 *, *::before, *::after { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; padding: 0; }
 body { overflow-x: hidden; }
@@ -17,7 +17,7 @@ body { overflow-x: hidden; }
   min-height: 100vh;
 }
 
-/* ─── Light theme (default) ───────────────────────
+/* Light theme (default)
    All CSS vars live here. Dark overrides below.    */
 :root,
 .v-theme--vsLight {
@@ -53,7 +53,7 @@ body { overflow-x: hidden; }
   --vs-accent:           #667eea;
 }
 
-/* ─── Dark theme ──────────────────────────────── */
+/* Dark theme */
 .v-theme--vsDark {
   --vs-bg-gradient:      #121212;
   --vs-panel:            rgba(30, 41, 82, 0.38);
@@ -86,7 +86,7 @@ body { overflow-x: hidden; }
   --vs-glass-blur:       24px;
 }
 
-/* ─── App backgrounds ────────────────────────── */
+/* App backgrounds */
 .v-theme--vsLight.sentimental-app {
   background-color: var(--vs-bg-gradient) !important;
   color: var(--vs-text);
@@ -97,7 +97,7 @@ body { overflow-x: hidden; }
   color: var(--vs-text);
 }
 
-/* ─── Shared dialog styles (dialogs teleport to body) ── */
+/* Shared dialog styles (dialogs teleport to body) */
 .dialog-card {
   background: var(--vs-dialog-bg) !important;
   border: 1.5px solid var(--vs-dialog-border) !important;
@@ -138,7 +138,7 @@ body { overflow-x: hidden; }
   margin-left: 6px;
 }
 
-/* ─── Animations ──────────────────────────────── */
+/* Animations */
 @keyframes liquidFloat {
   0%, 100% { transform: translateY(0) rotate(0deg); }
   50%       { transform: translateY(-5px) rotate(0.5deg); }

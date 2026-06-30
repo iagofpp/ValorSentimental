@@ -1,0 +1,4 @@
+# Dependencias só para desenvolvemento e probas (non necesarias en produción).
+# Instalación:  pip install -r backend/requirements-dev.txt
+# Execución:    cd backend && pytest
+pytest>=8.0

@@ -12,14 +12,9 @@ def obtener_generos_pelicula(row: dict) -> set[str]:
 
 def calcular_idf_generos(movies_df: list[dict]) -> dict[str, float]:
     """
-    Calcula o peso IDF (Frecuencia Inversa do Documento) de cada xenero no dataset
-    (formula 3.4):  idf(g) = log( N_total / |{p : g in G_p}| )
-
-    onde N_total e o numero total de peliculas e |{p : g in G_p}| e o numero de
-    peliculas que conteñen o xenero g. Asi, xeneros omnipresentes como Drama ou
-    Comedia reciben un peso baixo, mentres que xeneros pouco frecuentes como
-    Film-Noir ou Western reciben un peso alto, maximizando a especificidade da
-    zona de confort.
+    IDF de cada xenero: idf(g) = log(N_total / num_peliculas_co_xenero_g).
+    Asi os xeneros raros (Western, Film-Noir) pesan mais que os omnipresentes
+    (Drama, Comedia) ao construir a zona de confort.
     """
     n_total = len(movies_df)
     if n_total == 0:
@@ -83,8 +78,8 @@ def construir_perfil_usuario(movies_df: list[dict], history_rows: list[dict]) ->
         if movie_id not in peliculas_vistas:
             continue
         genres = obtener_generos_pelicula(movie)
-        # En lugar de incrementar cada xenero nunha unidade, increméntase polo
-        # seu peso IDF (formula 3.5):  contador[g] += idf(g)
+        # Pondérase por IDF en vez de contar 1 por aparición, para que os
+        # xéneros raros do historial cuenten máis.
         for g in genres:
             contador_generos_vistos[g] += idf_generos.get(g, 0.0)
         if movie_id in peliculas_gustadas:
@@ -137,6 +132,39 @@ def puntuacion_calidad_global(row: dict, media_global_ratings: float) -> float:
     else:
         suavizado = ((cantidad * media) + (GLOBAL_PRIOR_COUNT * media_global_ratings)) / (cantidad + GLOBAL_PRIOR_COUNT)
     return max(0.0, min(1.0, suavizado / 5.0))
+
+
+def puntuacion_calidad_personalizada(
+    row: dict,
+    media_global_ratings: float,
+    perfil: PerfilUsuario,
+) -> float:
+    """
+    Mestura a calidade global do dataset coa valoracion persoal do usuario.
+
+    Por cada xenero da pelicula: se o usuario xa puntuou ese xenero usamos a sua
+    media persoal (normalizada a [0,1]); se non, caemos na calidade global
+    bayesiana. Devolvemos a media sobre os xeneros. Cun usuario sen historial o
+    resultado coincide coa calidade global.
+    """
+    calidad_global = puntuacion_calidad_global(row, media_global_ratings)
+
+    medias_personais = perfil.medias_rating_por_genero if perfil else None
+    if not medias_personais:
+        return calidad_global
+
+    generos = obtener_generos_pelicula(row)
+    if not generos:
+        return calidad_global
+
+    suma = 0.0
+    for g in generos:
+        media_personal = medias_personais.get(g)
+        if media_personal is None:
+            suma += calidad_global
+        else:
+            suma += max(0.0, min(1.0, float(media_personal) / 5.0))
+    return suma / len(generos)
 
 
 def grado_confort_vector(peli: dict, zona_confort: set[str]) -> float:

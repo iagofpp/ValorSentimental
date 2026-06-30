@@ -1,7 +1,4 @@
-"""
-Este archivo contiene rutas, constantes y configuracion como modelos pre-cargados
-que se utilizan en varias partes del 
-"""
+"""Rutas, constantes y configuracion (modelos, tokens, umbrales) compartidas por el backend."""
 
 import os
 from pathlib import Path

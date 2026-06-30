@@ -8,7 +8,7 @@ from services.calculos import (
     normalizar_valencia_actual,
     obtener_generos_pelicula,
     percentil_desde_cero,
-    puntuacion_calidad_global,
+    puntuacion_calidad_personalizada,
     sample_from_ranked,
     valencia_a_factor,
 )
@@ -40,7 +40,7 @@ class EstrategiaV1(EstrategiaRecomendacion):
             inside = [r for r in peliculas_candidatas if obtener_generos_pelicula(r) & perfil.zona_confort]
             base = inside if inside else peliculas_candidatas
 
-        ranked = sorted(base, key=lambda r: puntuacion_calidad_global(r, media_global_ratings), reverse=True)
+        ranked = sorted(base, key=lambda r: puntuacion_calidad_personalizada(r, media_global_ratings, perfil), reverse=True)
         return sample_from_ranked(ranked, limit)
 
 
@@ -56,7 +56,7 @@ class EstrategiaV2(EstrategiaRecomendacion):
             ranked = sorted(
                 base,
                 key=lambda r: (1.0 - grado_confort_vector(r, perfil.zona_confort))
-                              * puntuacion_calidad_global(r, media_global_ratings),
+                              * puntuacion_calidad_personalizada(r, media_global_ratings, perfil),
                 reverse=True,
             )
         else:
@@ -65,7 +65,7 @@ class EstrategiaV2(EstrategiaRecomendacion):
             ranked = sorted(
                 base,
                 key=lambda r: grado_confort_vector(r, perfil.zona_confort)
-                              * puntuacion_calidad_global(r, media_global_ratings),
+                              * puntuacion_calidad_personalizada(r, media_global_ratings, perfil),
                 reverse=True,
             )
 
@@ -103,7 +103,7 @@ class EstrategiaV3(EstrategiaRecomendacion):
             peliculas_candidatas,
             key=lambda peli: (
                 1 - abs(calcular_pertenencia_zona_confort(peli, perfil.probabilidades_generos) - target_confort)
-            ) * puntuacion_calidad_global(peli, media_global_ratings),
+            ) * puntuacion_calidad_personalizada(peli, media_global_ratings, perfil),
             reverse=True,
         )
         return sample_from_ranked(ranked, limit)

@@ -1,17 +1,14 @@
 """
-Este archivo contiene la logica del analisis de sentimientos de los textos introducidos por los usuarios.
-Intenta usar la Inference API de HuggingFace; si falla, carga el modelo localmente via transformers.
+Analisis de sentimientos del texto del usuario. El modelo de transformers se
+carga localmente bajo demanda; si no se puede cargar, se degrada a neutral.
 """
 
 from config import EMOTION_MAP, NEGATIVE_EMOTIONS, POSITIVE_EMOTIONS, HF_EMOTION_MODEL
 
 
-# ---------------------------------------------------------------------------
-# Coordenadas fixas das emocions de Ekman no modelo circunflexo de Russell.
-# Unica fonte de verdade (Cadro 3.1 da memoria): valencia e arousal en [-1, 1].
-# A proyeccion lineal sobre estas coordenadas (formula 3.1) e a posterior
-# renormalizacion a [0, 1] danos a valencia e o arousal continuos do usuario.
-# ---------------------------------------------------------------------------
+# Coordenadas (valencia, arousal) en [-1, 1] das emocions de Ekman no modelo de
+# Russell. Proxectamos a distribucion de emocions sobre estes eixos e
+# renormalizamos a [0, 1] para obter valencia e arousal continuos.
 RUSSELL_COORDS: dict[str, tuple[float, float]] = {
     # label do modelo: (valencia, arousal) en [-1, 1]
     "joy":      (0.8, 0.5),
@@ -43,15 +40,7 @@ def _coords_por_label(label: str) -> tuple[float, float]:
     return RUSSELL_COORDS.get(str(label or "").strip().lower(), _COORD_NEUTRA)
 
 def mapeo_emocion_valencia(emocion: str) -> str:
-    """
-    Funcion que mapea una emocion puntual a su valencia (positivo, negativo o neutro) segun las listas de emociones positivas y negativas.
-
-    Args: 
-        - emocion: Una emocion puntual en español (e.g. "alegria", "tristeza", "ira", etc.)
-    Returns:
-        - La valencia de la emocion dada, que puede ser "positivo", "negativo" o "neutro".
-    """
-    
+    """Devuelve la valencia ("positivo"/"negativo"/"neutro") de una emocion en español."""
     if emocion in POSITIVE_EMOTIONS:
         return "positivo"
     if emocion in NEGATIVE_EMOTIONS:
@@ -86,12 +75,8 @@ def _obtener_pipeline_local():
 
 def analizar_texto(modelo, texto: str) -> tuple[list[dict], str, str]:
     """
-    Analiza un texto usando el modelo local de transformers.
-
-    Returns:
-        - resultado: lista de {"label": ..., "score": ...} ordenada de mayor a menor.
-        - emocion_dominante: emocion con mayor score en español.
-        - valencia: "positivo", "negativo" o "neutro".
+    Clasifica el texto y devuelve (resultado, emocion_dominante, valencia), donde
+    resultado es la lista de {"label", "score"} ordenada de mayor a menor.
     """
     clf = modelo if modelo is not None else _obtener_pipeline_local()
     try:
@@ -110,10 +95,7 @@ def analizar_texto(modelo, texto: str) -> tuple[list[dict], str, str]:
     return resultado, dominant_es, dominant_valence
 
 def estimar_arousal_emocion_es(emocion_es: str) -> float:
-    """
-    Estima o arousal en [0, 1] dunha emocion puntual en espanol, proxectando a
-    sua coordenada de Russell (Cadro 3.1) e renormalizando a [0, 1].
-    """
+    """Arousal en [0, 1] dunha emocion en espanol, dende a sua coordenada de Russell."""
     key = str(emocion_es or "").strip().lower()
     _, arousal = _COORDS_POR_EMOCION_ES.get(key, _COORD_NEUTRA)
     return _normalizar_a_unidade(arousal)
@@ -121,17 +103,9 @@ def estimar_arousal_emocion_es(emocion_es: str) -> float:
 
 def calculo_arousal(resultado: list[dict], historical_data: list | None = None) -> float:
     """
-    Proxecta a distribucion de emocions detectada sobre o eixo de arousal do
-    modelo de Russell (formula 3.1) e renormaliza o resultado a [0, 1].
-
-    Args:
-        - resultado: Lista de {"label": ..., "score": ...} ordenada de maior a menor.
-        - historical_data: parametro mantido por compatibilidade (non se usa aqui).
-    Returns:
-        - Un valor en [0, 1] que representa o nivel de arousal do texto analizado;
-          0.5 corresponde a un estado neutro.
+    Media ponderada do arousal das emocions detectadas, renormalizada a [0, 1]
+    (0.5 = neutro). ``historical_data`` mantense por compatibilidade, non se usa.
     """
-
     if not resultado:
         return 0.5
 
@@ -147,20 +121,17 @@ def calculo_arousal(resultado: list[dict], historical_data: list | None = None) 
         arousal_total += score * arousal
         suma_scores += score
 
-    # Evitar division por cero se todos os scores son 0.
     if suma_scores <= 0:
         return 0.5
 
-    # Media ponderada das coordenadas (en [-1, 1]) e renormalizacion a [0, 1].
     arousal_proxectado = arousal_total / suma_scores
     return round(_normalizar_a_unidade(arousal_proxectado), 4)
 
 
 def calcular_valencia_continua(resultado: list[dict]) -> float:
     """
-    Proxecta a distribucion de emocions sobre o eixo de valencia de Russell
-    (formula 3.1) e renormaliza a [0, 1].
-    0: totalmente negativa, 0.5: neutra, 1: totalmente positiva.
+    Valencia continua en [0, 1] (0 negativa, 0.5 neutra, 1 positiva) como media
+    ponderada das emocions detectadas.
     """
     if not resultado:
         return 0.5

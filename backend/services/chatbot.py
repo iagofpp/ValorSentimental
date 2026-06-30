@@ -1,7 +1,7 @@
 """
-Este archivo se encarga de generar el texto que el chatbot mostrará al usuario
-basado en su estado emocional, recomendaciones y eventos anteriores. Se usa la
-Inference API de HuggingFace como generador principal, con plantilla de respaldo.
+Genera el texto que muestra el chatbot a partir del estado emocional y las
+recomendaciones. Usa Groq como generador principal y una plantilla de respaldo
+si la llamada falla.
 """
 
 import requests as http_requests
@@ -13,25 +13,12 @@ def construir_respuesta_manual(
     modo_recomendacion: str,
     recomendaciones: list[dict],
 ) -> str:
-
-    """
-    Construye la respuesta que el chatbot da en base al estado emocional del usuario
-
-    Args:
-        - emocion_dominante:  El estado emocional actual del usuario (e.g. "alegria", "tristeza").
-        - modo_recomendacion: El modo de recomendacion basado en la emocion
-        - recomendaciones: Lista de peliculas recomendadas para el usuario.
-    Returns:
-        - Un texto que el chatbot puede mostrar al usuario explicando su estado emocional, el modo de recomendacion, y mencionando alguna pelicula recomendada.
-    """
-
-    # Primero se construye la parte explicativa del estado y modo de recomendacion.
+    """Respuesta de plantilla cuando no hay generacion por LLM disponible."""
     if modo_recomendacion == "diferente":
         mode_text = "Como estas en un estado positivo, te propongo explorar peliculas distintas a tu historial."
     else:
         mode_text = "Como estas en un estado negativo, te propongo peliculas similares a tu historial para mantener una zona conocida."
 
-    # Una vez explicado el modo se menciona la pelicula con mejor puntuacion de las recomendaciones
     if recomendaciones:
         top_title = recomendaciones[0].get("title", "una pelicula")
         reco_text = f"Primera sugerencia: {top_title}."
@@ -70,17 +57,9 @@ def generar_texto_chatbot(
     generos_historial: list[str] | None = None,
 ) -> tuple[str, str]:
     """
-    Funcion que genera el texto final a mostrar. Intenta usar Ollama en primera instancia,
-    si falla utiliza la plantilla contruida en construir_respuesta_manual().
-
-    Args:
-        - emocion_dominante: El estado emocional actual del usuario.
-        - modo_recomendacion: El modo de recomendacion basado en la emocion.
-        - recomendaciones: Lista de peliculas recomendadas para el usuario.
-    Returns:
-        - Un tuple con el texto generado y la fuente del texto ("ollama" o "template-fallback").
+    Genera el texto final. Intenta Groq y, si falla, cae en la plantilla de
+    construir_respuesta_manual(). Devuelve (texto, fuente).
     """
-
     respuesta_manual = construir_respuesta_manual(
         emocion_dominante=emocion_dominante,
         modo_recomendacion=modo_recomendacion,

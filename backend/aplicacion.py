@@ -63,8 +63,8 @@ def _token_de_peticion() -> str:
 def _usuario_autenticado():
     """Devuelve el Usuario asociado al token de la petición, o None si no es válido.
 
-    El user_id se deriva siempre del token (no se confía en el que envíe el
-    cliente), garantizando el aislamiento de datos entre usuarios (RNF-01.6).
+    El user_id sale siempre del token, nunca del que mande el cliente, para que
+    un usuario no pueda tocar datos de otro.
     """
     token = _token_de_peticion()
     if not token:
@@ -72,9 +72,7 @@ def _usuario_autenticado():
     return _dao.usuario.obtener_por_token(token)
 
 
-# ------------------------------------------------------------------
-# Auth
-# ------------------------------------------------------------------
+# --- Auth ---
 
 @app.route("/auth/register", methods=["POST"])
 def register():
@@ -195,9 +193,7 @@ def delete_account():
     return jsonify({"ok": True, "deleted_user": usuario.username})
 
 
-# ------------------------------------------------------------------
-# Análisis
-# ------------------------------------------------------------------
+# --- Análisis ---
 
 @app.route("/analizar", methods=["POST"])
 def analizar():
@@ -211,9 +207,7 @@ def analizar():
     return jsonify(dataclasses.asdict(resultado))
 
 
-# ------------------------------------------------------------------
-# Historial de visionado
-# ------------------------------------------------------------------
+# --- Historial de visionado ---
 
 @app.route("/historial/visto", methods=["POST"])
 def guardar_visto():
@@ -298,11 +292,9 @@ def obtener_historial():
     return jsonify({"items": [dataclasses.asdict(vo) for vo in vistas], "count": len(vistas)})
 
 
-# ------------------------------------------------------------------
-# Catálogo de películas (búsqueda y populares para onboarding)
-# ------------------------------------------------------------------
+# --- Catálogo de películas (búsqueda y populares para onboarding) ---
 
-_PRIOR_COUNT = 50  # same as calculos.py
+_PRIOR_COUNT = 50  # mismo valor que en calculos.py
 
 def _puntuacion_bayesiana(row: dict, media_global: float) -> float:
     count = int(row.get("rating_count") or 0)
@@ -417,9 +409,7 @@ def onboarding_historial():
     return jsonify({"ok": True, "guardadas": guardadas}), 201
 
 
-# ------------------------------------------------------------------
-# Poster OMDB
-# ------------------------------------------------------------------
+# --- Poster OMDB ---
 
 @app.route("/poster/<imdb_id>", methods=["GET"])
 def get_poster(imdb_id):
@@ -445,9 +435,7 @@ def get_poster(imdb_id):
     return jsonify({"poster_url": url})
 
 
-# ------------------------------------------------------------------
-# Frontend estático
-# ------------------------------------------------------------------
+# --- Frontend estático ---
 
 @app.route("/", defaults={"path": ""})
 @app.route("/<path:path>")

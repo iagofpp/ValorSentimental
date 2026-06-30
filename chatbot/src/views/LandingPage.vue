@@ -1,7 +1,7 @@
 <template>
   <v-main class="landing-main">
 
-    <!-- ── Navbar ── -->
+    <!-- Navbar -->
     <header class="landing-nav">
       <div class="nav-content">
         <div class="nav-brand">
@@ -19,7 +19,7 @@
       </div>
     </header>
 
-    <!-- ── Hero ── -->
+    <!-- Hero -->
     <section class="hero-section">
       <div class="hero-inner">
         <div class="hero-badge">
@@ -54,7 +54,7 @@
       </div>
     </section>
 
-    <!-- ── How it works ── -->
+    <!-- How it works -->
     <section class="section">
       <div class="section-inner">
         <p class="section-eyebrow">El proceso</p>
@@ -73,7 +73,7 @@
       </div>
     </section>
 
-    <!-- ── Emotional Model ── -->
+    <!-- Emotional Model -->
     <section class="section section-alt">
       <div class="section-inner">
         <div class="model-grid">
@@ -131,7 +131,7 @@
       </div>
     </section>
 
-    <!-- ── Algorithms ── -->
+    <!-- Algorithms -->
     <section class="section">
       <div class="section-inner">
         <p class="section-eyebrow">Estrategias de recomendación</p>
@@ -154,7 +154,7 @@
       </div>
     </section>
 
-    <!-- ── Tech stack ── -->
+    <!-- Tech stack -->
     <section class="section section-alt">
       <div class="section-inner">
         <p class="section-eyebrow">Stack tecnológico</p>
@@ -169,7 +169,7 @@
       </div>
     </section>
 
-    <!-- ── CTA Footer ── -->
+    <!-- CTA Footer -->
     <section class="section cta-section">
       <div class="section-inner cta-inner">
         <v-icon size="36" color="primary" class="mb-4">mdi-movie-open-star-outline</v-icon>
@@ -282,13 +282,13 @@ const circomplexPositions = {
 </script>
 
 <style scoped>
-/* ── Layout ─────────────────────────────────────── */
+/* Layout */
 .landing-main {
   min-height: 100vh;
   color: var(--vs-text);
 }
 
-/* ── Navbar ─────────────────────────────────────── */
+/* Navbar */
 .landing-nav {
   position: sticky;
   top: 0;
@@ -326,7 +326,7 @@ const circomplexPositions = {
   gap: 6px;
 }
 
-/* ── Hero ─────────────────────────────────────── */
+/* Hero */
 .hero-section {
   position: relative;
   overflow: hidden;
@@ -409,7 +409,7 @@ const circomplexPositions = {
 
 .emotion-pill:hover { transform: scale(1.15); }
 
-/* ── Section scaffolding ──────────────────────── */
+/* Section scaffolding */
 .section {
   padding: 72px 24px;
   background: var(--vs-section-bg);
@@ -454,7 +454,7 @@ const circomplexPositions = {
   line-height: 1.6;
 }
 
-/* ── Steps ────────────────────────────────────── */
+/* Steps */
 .steps-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
@@ -514,7 +514,7 @@ const circomplexPositions = {
   margin: 0;
 }
 
-/* ── Emotional model ──────────────────────────── */
+/* Emotional model */
 .model-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -608,7 +608,7 @@ const circomplexPositions = {
 
 .cx-dot:hover { transform: translate(-50%, -50%) scale(1.2); }
 
-/* ── Algorithms ───────────────────────────────── */
+/* Algorithms */
 .algo-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
@@ -667,7 +667,7 @@ const circomplexPositions = {
   border: 1px solid rgba(102,126,234,0.2);
 }
 
-/* ── Tech stack ───────────────────────────────── */
+/* Tech stack */
 .tech-grid {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
@@ -710,7 +710,7 @@ const circomplexPositions = {
   color: var(--vs-muted);
 }
 
-/* ── CTA section ──────────────────────────────── */
+/* CTA section */
 .cta-section { padding: 80px 24px; }
 
 .cta-inner {
@@ -734,7 +734,7 @@ const circomplexPositions = {
   margin: 0;
 }
 
-/* ── Footer ───────────────────────────────────── */
+/* Footer */
 .landing-footer {
   border-top: 1px solid var(--vs-border);
   padding: 24px;

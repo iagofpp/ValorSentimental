@@ -21,7 +21,7 @@
       <div class="auth-card-wrap">
         <v-card class="auth-card" rounded="xl" elevation="0">
 
-          <!-- ── Paso 1: Login / Register ───────────────────────── -->
+          <!-- Paso 1: Login / Register -->
           <template v-if="step === 1">
             <div class="auth-card-header">
               <h2 class="card-title">
@@ -110,7 +110,7 @@
             </div>
           </template>
 
-          <!-- ── Paso 2: Onboarding de películas vistas ─────────── -->
+          <!-- Paso 2: Onboarding de películas vistas -->
           <template v-else>
             <div class="auth-card-header">
               <h2 class="card-title">¿Qué películas ya has visto?</h2>
@@ -157,19 +157,19 @@ const router = useRouter();
 const activeTab = ref("login");
 const step = ref(1);
 
-// ── Login ──────────────────────────────────────────────────────────
+// Login
 const loginForm = ref({ username: "", password: "" });
 const loginError = ref("");
 const loginLoading = ref(false);
 const showLoginPwd = ref(false);
 
-// ── Register ───────────────────────────────────────────────────────
+// Register
 const registerForm = ref({ username: "", password: "" });
 const registerError = ref("");
 const registerLoading = ref(false);
 const showRegPwd = ref(false);
 
-// ── Onboarding ─────────────────────────────────────────────────────
+// Onboarding
 const seleccionadas = ref([]);
 const onboardingLoading = ref(false);
 
@@ -403,7 +403,7 @@ async function finalizarOnboarding() {
 
 .auth-form { display: flex; flex-direction: column; }
 
-/* ── Onboarding ─────────────────────────────────────────────────── */
+/* Onboarding */
 .onboarding-wrap {
   display: flex;
   flex-direction: column;

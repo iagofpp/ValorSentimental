@@ -194,7 +194,7 @@ import API_BASE_URL from "../config.js";
 
 const router = useRouter();
 
-// ── Tema (claro/oscuro) ─────────────────────────────────────────────
+// Tema (claro/oscuro)
 const theme  = useTheme();
 const isDark = computed(() => theme.global.current.value.dark);
 
@@ -204,7 +204,7 @@ function toggleTheme() {
   localStorage.setItem("vs_theme", next);
 }
 
-// ── Eliminar cuenta ─────────────────────────────────────────────────
+// Eliminar cuenta
 const deleteDialog  = ref(false);
 const deleteLoading = ref(false);
 
@@ -224,7 +224,7 @@ async function confirmDelete() {
   router.push("/login");
 }
 
-// ── Foto de perfil ──────────────────────────────────────────────────
+// Foto de perfil
 const avatar       = ref(localStorage.getItem("vs_avatar") || "");
 const fileInput    = ref(null);
 const avatarLoading = ref(false);

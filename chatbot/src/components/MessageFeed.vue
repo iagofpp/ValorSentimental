@@ -289,7 +289,7 @@ watch(() => props.loading, val => { if (val) scrollToBottom(); });
 </script>
 
 <style scoped>
-/* ── Card ─────────────────────────────────────── */
+/* Card */
 .feed-col {
   flex: 1;
   min-height: 0;
@@ -329,7 +329,7 @@ watch(() => props.loading, val => { if (val) scrollToBottom(); });
 }
 .feed-scroll::-webkit-scrollbar-thumb:hover { background: var(--vs-scrollbar-hover); }
 
-/* ── Empty state ─────────────────────────────── */
+/* Empty state */
 .empty-state {
   min-height: 260px;
   display: flex;
@@ -385,7 +385,7 @@ watch(() => props.loading, val => { if (val) scrollToBottom(); });
   white-space: normal;
 }
 
-/* ── User bubble ─────────────────────────────── */
+/* User bubble */
 .user-row   { display: flex; justify-content: flex-end; margin-bottom: 12px; }
 
 .user-bubble {
@@ -400,7 +400,7 @@ watch(() => props.loading, val => { if (val) scrollToBottom(); });
   box-shadow: 0 4px 14px rgba(245,158,11,0.3);
 }
 
-/* ── Result card ─────────────────────────────── */
+/* Result card */
 .result-card {
   border: 1px solid var(--vs-result-border);
   border-left: 3px solid var(--emotion-color, #667eea);
@@ -411,7 +411,7 @@ watch(() => props.loading, val => { if (val) scrollToBottom(); });
   backdrop-filter: blur(12px);
 }
 
-/* ── Bot bubble ──────────────────────────────── */
+/* Bot bubble */
 .bot-message {
   display: flex;
   align-items: flex-start;
@@ -443,7 +443,7 @@ watch(() => props.loading, val => { if (val) scrollToBottom(); });
   max-width: 90%;
 }
 
-/* ── Emotion section ─────────────────────────── */
+/* Emotion section */
 .emotion-section {
   margin-bottom: 14px;
   padding-bottom: 14px;
@@ -478,7 +478,7 @@ watch(() => props.loading, val => { if (val) scrollToBottom(); });
   margin-top: 1px;
 }
 
-/* ── Bars ────────────────────────────────────── */
+/* Bars */
 .bars { display: flex; flex-direction: column; gap: 8px; }
 
 .bar-row {
@@ -503,7 +503,7 @@ watch(() => props.loading, val => { if (val) scrollToBottom(); });
   font-variant-numeric: tabular-nums;
 }
 
-/* ── Recommendations ─────────────────────────── */
+/* Recommendations */
 .reco-section { margin-top: 4px; }
 
 .reco-header {
@@ -521,16 +521,18 @@ watch(() => props.loading, val => { if (val) scrollToBottom(); });
 
 .reco-title strong { color: var(--vs-text); }
 
-/* ── Poster grid ─────────────────────────────── */
+/* Poster grid */
 .poster-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 12px;
 }
 
 .poster-card {
   display: flex;
   flex-direction: column;
+  width: 160px;
   border-radius: 12px;
   overflow: hidden;
   border: 1px solid var(--vs-border);
@@ -619,7 +621,7 @@ watch(() => props.loading, val => { if (val) scrollToBottom(); });
 
 .poster-btn { font-size: 0.68rem !important; }
 
-/* ── Loading ─────────────────────────────────── */
+/* Loading */
 .loading-row {
   display: flex;
   align-items: center;
@@ -631,11 +633,12 @@ watch(() => props.loading, val => { if (val) scrollToBottom(); });
 
 @media (max-width: 960px) {
   .bar-row     { grid-template-columns: 90px 1fr 36px; }
-  .poster-grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
+  .poster-card { width: 140px; }
 }
 
 @media (max-width: 600px) {
   .bar-row     { grid-template-columns: 80px 1fr 32px; }
-  .poster-grid { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .poster-grid { gap: 8px; }
+  .poster-card { width: calc(33.333% - 6px); }
 }
 </style>
